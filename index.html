@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>バグ・ハンター (Bug Hunter)</title>
+    <!-- Tailwind CSS (Aesthetics & Layout) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome (For Icons) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=DotGothic16&display=swap');
+        
+        /* レトロなピクセルアート調のフォント設定 */
+        .font-pixel {
+            font-family: 'Press Start 2P', 'DotGothic16', monospace;
+        }
+        
+        /* 虫（バグ）のドット絵風CSSアニメーション */
+        @keyframes leg-wiggle {
+            0%, 100% { transform: scaleY(1); }
+            50% { transform: scaleY(0.8) scaleX(1.1); }
+        }
+        .bug-legs {
+            animation: leg-wiggle 0.15s infinite;
+        }
+
+        /* カスタムカーソル（虫取り網風） */
+        .game-area-cursor {
+            cursor: crosshair;
+        }
+
+        /* 画面外に飛び出さないためのコンテナスタイル */
+        #game-viewport {
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* ピクセル風の境界線 */
+        .pixel-border {
+            border-style: solid;
+            border-width: 4px;
+            border-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12'><path d='M2 2h2v2H2zm2-2h2v2H4zm2 2h2v2H6zm2-2h2v2H8zm2 2h2v2h-2z' fill='%23333'/></svg>") 4 repeat;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-white min-h-screen flex flex-col items-center justify-between font-pixel select-none p-4">
+
+    <!-- ヘッダー（タイトル & スコア） -->
+    <header class="w-full max-w-4xl flex flex-col md:flex-row justify-between items-center gap-4 bg-slate-800 p-4 rounded-xl border-4 border-slate-700 shadow-2xl">
+        <div>
+            <h1 class="text-xl md:text-2xl text-green-400 font-pixel tracking-wider flex items-center gap-2">
+                <i class="fa-solid fa-bug animate-bounce"></i> BUG_HUNTER.EXE
+            </h1>
+            <p class="text-xs text-slate-400 font-sans mt-1">画面を逃げ回るバグを素早くクリックして駆除せよ！</p>
+        </div>
+        
+        <div class="flex gap-6 text-sm md:text-base">
+            <div class="bg-slate-950 px-4 py-2 rounded border border-slate-700">
+                <span class="text-slate-400 text-xs block">SCORE</span>
+                <span id="score-display" class="text-yellow-400 font-pixel text-lg">00000</span>
+            </div>
+            <div class="bg-slate-950 px-4 py-2 rounded border border-slate-700">
+                <span class="text-slate-400 text-xs block">COMBO</span>
+                <span id="combo-display" class="text-pink-500 font-pixel text-lg">x0</span>
+            </div>
+            <div class="bg-slate-950 px-4 py-2 rounded border border-slate-700">
+                <span class="text-slate-400 text-xs block">TIME LEFT</span>
+                <span id="timer-display" class="text-cyan-400 font-pixel text-lg">60s</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインゲーム画面 -->
+    <main class="w-full max-w-4xl my-4 flex-grow flex flex-col md:flex-row gap-4">
+        
+        <!-- ゲームプレイエリア -->
+        <div id="game-viewport" class="flex-grow h-[450px] md:h-auto bg-slate-950 rounded-2xl border-4 border-slate-700 relative game-area-cursor overflow-hidden shadow-inner">
+            <!-- グリッド背景風のデザイン -->
+            <div class="absolute inset-0 bg-[linear-gradient(to_right,#1e293b_1px,transparent_1px),linear-gradient(to_bottom,#1e293b_1px,transparent_1px)] bg-[size:40px_40px] opacity-30"></div>
+            
+            <!-- ゲーム開始前のオーバーレイ -->
+            <div id="start-overlay" class="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center text-center z-30 p-6">
+                <h2 class="text-2xl md:text-3xl text-green-400 mb-4 animate-pulse">DEBUG START!</h2>
+                <p class="text-xs md:text-sm text-slate-300 max-w-md mb-8 leading-relaxed font-sans">
+                    制限時間内に、画面をチョロチョロ動く様々な「バグ」をクリックして捕獲してください。<br>
+                    連続で捕まえるとコンボが発生し、高得点を得られます！
+                </p>
+                <button id="start-btn" class="px-8 py-4 bg-green-500 hover:bg-green-400 text-slate-950 font-bold text-lg rounded-xl border-b-4 border-green-700 active:border-b-0 active:translate-y-1 transition-all">
+                    ゲーム開始
+                </button>
+            </div>
+
+            <!-- ゲーム終了時のオーバーレイ -->
+            <div id="gameover-overlay" class="absolute inset-0 bg-slate-950/95 flex flex-col items-center justify-center text-center z-30 p-6 hidden">
+                <h2 class="text-3xl text-red-500 mb-2">DEBUG COMPLETE!</h2>
+                <p class="text-xs text-slate-400 font-sans mb-6">全てのシステムバグが解析・処理されました。</p>
+                
+                <div class="bg-slate-900 p-6 rounded-xl border-2 border-slate-800 mb-8 w-64">
+                    <span class="text-slate-400 text-xs block mb-1">FINAL SCORE</span>
+                    <span id="final-score" class="text-3xl text-yellow-400">0</span>
+                    <div class="mt-4 text-xs text-slate-400 font-sans">
+                        最大コンボ: <span id="max-combo" class="text-pink-500 font-pixel">0</span>
+                    </div>
+                </div>
+
+                <button id="restart-btn" class="px-8 py-4 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-lg rounded-xl border-b-4 border-cyan-700 active:border-b-0 active:translate-y-1 transition-all">
+                    もう一度挑戦
+                </button>
+            </div>
+
+            <!-- ゲーム中の動的要素（バグ、エフェクト等）がここに配置されます -->
+            <div id="bug-container" class="absolute inset-0 pointer-events-auto"></div>
+            <!-- エフェクト用レイヤー -->
+            <div id="effect-container" class="absolute inset-0 pointer-events-none z-10"></div>
+        </div>
+
+        <!-- サイドバー: ショップ & ステータス -->
+        <div class="w-full md:w-80 flex flex-col gap-4">
+            <!-- プレイヤーパワーアップショップ -->
+            <div class="bg-slate-800 p-4 rounded-xl border-4 border-slate-700 shadow-xl flex-grow">
+                <h3 class="text-sm text-yellow-400 mb-4 border-b border-slate-700 pb-2 flex items-center gap-2">
+                    <i class="fa-solid fa-cart-shopping"></i> アップグレード
+                </h3>
+
+                <div class="flex flex-col gap-3">
+                    <!-- アップグレード 1: クリック判定拡大 -->
+                    <button id="upgrade-size" class="w-full text-left bg-slate-900 hover:bg-slate-950 p-3 rounded-lg border border-slate-700 flex justify-between items-center transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+                        <div>
+                            <span class="text-xs text-green-400 block font-bold">網のサイズ拡大 (Lv <span id="size-lv">1</span>)</span>
+                            <span class="text-[10px] text-slate-400 font-sans">バグを捕まえやすくします</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs bg-yellow-600 px-2 py-1 rounded text-white font-pixel block"><span id="size-cost">100</span> pts</span>
+                        </div>
+                    </button>
+
+                    <!-- アップグレード 2: 減速トラップ -->
+                    <button id="upgrade-slow" class="w-full text-left bg-slate-900 hover:bg-slate-950 p-3 rounded-lg border border-slate-700 flex justify-between items-center transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+                        <div>
+                            <span class="text-xs text-cyan-400 block font-bold">デバッグ溶液 (Lv <span id="slow-lv">0</span>)</span>
+                            <span class="text-[10px] text-slate-400 font-sans">バグの移動速度が低下します</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs bg-yellow-600 px-2 py-1 rounded text-white font-pixel block"><span id="slow-cost">250</span> pts</span>
+                        </div>
+                    </button>
+
+                    <!-- アップグレード 3: コンボ維持時間 -->
+                    <button id="upgrade-combo" class="w-full text-left bg-slate-900 hover:bg-slate-950 p-3 rounded-lg border border-slate-700 flex justify-between items-center transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+                        <div>
+                            <span class="text-xs text-pink-400 block font-bold">高速メモリ (Lv <span id="combo-lv">1</span>)</span>
+                            <span class="text-[10px] text-slate-400 font-sans">コンボの有効時間が延びます</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs bg-yellow-600 px-2 py-1 rounded text-white font-pixel block"><span id="combo-cost">400</span> pts</span>
+                        </div>
+                    </button>
+                </div>
+
+                <!-- ヘルプ・バグ解説 -->
+                <div class="mt-4 bg-slate-900 p-3 rounded-lg border border-slate-700">
+                    <h4 class="text-[10px] text-slate-400 mb-2">バグの種類</h4>
+                    <div class="grid grid-cols-1 gap-2 text-[10px] font-sans">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 bg-red-500 rounded-full inline-block"></span>
+                            <span class="text-red-400 font-bold">通常バグ:</span> 基本種。10 pts
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 bg-yellow-400 rounded-full inline-block animate-pulse"></span>
+                            <span class="text-yellow-400 font-bold">ゴールドバグ:</span> 超高速。50 pts
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 bg-purple-500 rounded-full inline-block"></span>
+                            <span class="text-purple-400 font-bold">グリッチバグ:</span> ワープする。100 pts
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- スコア掲示板風メッセージ -->
+            <div class="bg-slate-800 p-3 rounded-xl border-4 border-slate-700 shadow-xl text-center">
+                <p id="system-message" class="text-xs text-green-400 animate-pulse">SYSTEM READY... CHOOSE PLAY</p>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- フッター -->
+    <footer class="w-full max-w-4xl text-center text-[10px] text-slate-500 font-sans mt-2">
+        &copy; 2026 BUG HUNTER - Retro Pixel Clicker Game. All rights reserved.
+    </footer>
+
+    <!-- JSロジック -->
+    <script>
+        // --- ゲーム状態管理用オブジェクト ---
+        const gameState = {
+            isPlaying: false,
+            score: 0,
+            combo: 0,
+            maxCombo: 0,
+            timeLeft: 60,
+            comboTimeoutId: null,
+            spawnIntervalId: null,
+            timerIntervalId: null,
+            
+            // アップグレードステータス
+            upgrades: {
+                clickSize: 1, // クリックの当たり判定倍率 (1 = 標準, 1.3, 1.6, 2.0...)
+                slowDown: 0,   // バグの速度減少率 (0 = なし, 1 = 15%, 2 = 30%, 3 = 45%減速)
+                comboTime: 1   // コンボ受付時間倍率 (1 = 2秒, 2 = 3秒, 3 = 4秒)
+            },
+            
+            // アップグレードコスト
+            costs: {
+                clickSize: 100,
+                slowDown: 250,
+                comboTime: 400
+            }
+        };
+
+        // --- DOM要素取得 ---
+        const gameViewport = document.getElementById('game-viewport');
+        const bugContainer = document.getElementById('bug-container');
+        const effectContainer = document.getElementById('effect-container');
+        const startOverlay = document.getElementById('start-overlay');
+        const gameoverOverlay = document.getElementById('gameover-overlay');
+        
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        
+        const scoreDisplay = document.getElementById('score-display');
+        const comboDisplay = document.getElementById('combo-display');
+        const timerDisplay = document.getElementById('timer-display');
+        const systemMessage = document.getElementById('system-message');
+        
+        const finalScoreText = document.getElementById('final-score');
+        const maxComboText = document.getElementById('max-combo');
+
+        // アップグレード関連DOM
+        const upgradeSizeBtn = document.getElementById('upgrade-size');
+        const upgradeSlowBtn = document.getElementById('upgrade-slow');
+        const upgradeComboBtn = document.getElementById('upgrade-combo');
+        const sizeLvDisp = document.getElementById('size-lv');
+        const slowLvDisp = document.getElementById('slow-lv');
+        const comboLvDisp = document.getElementById('combo-lv');
+        const sizeCostDisp = document.getElementById('size-cost');
+        const slowCostDisp = document.getElementById('slow-cost');
+        const comboCostDisp = document.getElementById('combo-cost');
+
+        // --- バグ（虫）の種類定義 ---
+        const BUG_TYPES = [
+            {
+                type: 'normal',
+                color: '#ef4444', // 赤
+                secondaryColor: '#991b1b',
+                points: 10,
+                baseSpeed: 2.5,
+                changeDirChance: 0.02,
+                size: 32,
+                glitchy: false,
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full">
+                        <!-- 足 -->
+                        <g class="bug-legs" stroke="#ef4444" stroke-width="8" stroke-linecap="round">
+                            <line x1="20" y1="30" x2="40" y2="40" />
+                            <line x1="20" y1="50" x2="40" y2="50" />
+                            <line x1="20" y1="70" x2="40" y2="60" />
+                            <line x1="80" y1="30" x2="60" y2="40" />
+                            <line x1="80" y1="50" x2="60" y2="50" />
+                            <line x1="80" y1="70" x2="60" y2="60" />
+                        </g>
+                        <!-- 触覚 -->
+                        <path d="M40 20 Q30 5 20 10" fill="none" stroke="#991b1b" stroke-width="6" stroke-linecap="round"/>
+                        <path d="M60 20 Q70 5 80 10" fill="none" stroke="#991b1b" stroke-width="6" stroke-linecap="round"/>
+                        <!-- 体 -->
+                        <rect x="35" y="25" width="30" height="55" rx="15" fill="#ef4444" />
+                        <!-- 頭 -->
+                        <circle cx="50" cy="28" r="14" fill="#991b1b" />
+                        <!-- 目 -->
+                        <rect x="42" y="22" width="4" height="4" fill="#ffffff" />
+                        <rect x="54" y="22" width="4" height="4" fill="#ffffff" />
+                      </svg>`
+            },
+            {
+                type: 'golden',
+                color: '#fbbf24', // 金・黄色
+                secondaryColor: '#b45309',
+                points: 50,
+                baseSpeed: 5.0, // 超高速
+                changeDirChance: 0.05,
+                size: 24, // 小さくて狙いにくい
+                glitchy: false,
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full">
+                        <g class="bug-legs" stroke="#fbbf24" stroke-width="8" stroke-linecap="round">
+                            <line x1="15" y1="25" x2="40" y2="40" />
+                            <line x1="10" y1="50" x2="40" y2="50" />
+                            <line x1="15" y1="75" x2="40" y2="60" />
+                            <line x1="85" y1="25" x2="60" y2="40" />
+                            <line x1="90" y1="50" x2="60" y2="50" />
+                            <line x1="85" y1="75" x2="60" y2="60" />
+                        </g>
+                        <path d="M40 20 Q30 0 15 5" fill="none" stroke="#b45309" stroke-width="6" stroke-linecap="round"/>
+                        <path d="M60 20 Q70 0 85 5" fill="none" stroke="#b45309" stroke-width="6" stroke-linecap="round"/>
+                        <rect x="35" y="25" width="30" height="55" rx="15" fill="#fbbf24" />
+                        <circle cx="50" cy="28" r="14" fill="#b45309" />
+                        <rect x="42" y="22" width="4" height="4" fill="#ffffff" />
+                        <rect x="54" y="22" width="4" height="4" fill="#ffffff" />
+                      </svg>`
+            },
+            {
+                type: 'glitch',
+                color: '#a855f7', // 紫（グリッチ）
+                secondaryColor: '#6b21a8',
+                points: 100,
+                baseSpeed: 2.0,
+                changeDirChance: 0.01,
+                size: 38,
+                glitchy: true, // 特殊挙動（ワープ）あり
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full">
+                        <g class="bug-legs" stroke="#a855f7" stroke-width="8" stroke-linecap="round">
+                            <line x1="20" y1="30" x2="40" y2="40" />
+                            <line x1="15" y1="50" x2="40" y2="50" />
+                            <line x1="20" y1="70" x2="40" y2="60" />
+                            <line x1="80" y1="30" x2="60" y2="40" />
+                            <line x1="85" y1="50" x2="60" y2="50" />
+                            <line x1="80" y1="70" x2="60" y2="60" />
+                        </g>
+                        <!-- ピクセル風の羽/アンテナ -->
+                        <rect x="30" y="5" width="8" height="15" fill="#6b21a8" />
+                        <rect x="62" y="5" width="8" height="15" fill="#6b21a8" />
+                        <!-- カクカクした体 -->
+                        <rect x="30" y="20" width="40" height="60" fill="#a855f7" />
+                        <rect x="40" y="30" width="20" height="40" fill="#6b21a8" />
+                        <!-- デジタル・アイ -->
+                        <rect x="36" y="26" width="6" height="6" fill="#00ffff" />
+                        <rect x="58" y="26" width="6" height="6" fill="#00ffff" />
+                      </svg>`
+            }
+        ];
+
+        // アクティブなバグを保持する配列
+        let activeBugs = [];
+
+        // --- 音声代わりにWeb Audio APIを使用したSE生成 ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+
+            if (type === 'hit') {
+                // キャッチ音（ピコッという高音）
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.exponentialRampToValueAtTime(1200, now + 0.15);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            } else if (type === 'hit-gold') {
+                // ゴールドキャッチ音（きらびやかな音）
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(800, now);
+                osc.frequency.exponentialRampToValueAtTime(2000, now + 0.25);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            } else if (type === 'hit-glitch') {
+                // グリッチキャッチ音（デジタルノイズ風）
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(100, now);
+                osc.frequency.linearRampToValueAtTime(50, now + 0.1);
+                osc.frequency.exponentialRampToValueAtTime(1500, now + 0.3);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            } else if (type === 'combo') {
+                // コンボ獲得音
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(523.25, now); // C5
+                osc.frequency.setValueAtTime(659.25, now + 0.08); // E5
+                osc.frequency.setValueAtTime(783.99, now + 0.16); // G5
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            } else if (type === 'upgrade') {
+                // アップグレード成功音
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(440, now);
+                osc.frequency.exponentialRampToValueAtTime(880, now + 0.15);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            } else if (type === 'gameover') {
+                // ゲーム終了ジングル
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.linearRampToValueAtTime(150, now + 0.5);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+                osc.start(now);
+                osc.stop(now + 0.5);
+            }
+        }
+
+        // --- ゲーム管理ロジック ---
+
+        function initGame() {
+            // ステータス初期化
+            gameState.score = 0;
+            gameState.combo = 0;
+            gameState.maxCombo = 0;
+            gameState.timeLeft = 60;
+            
+            // アップグレード初期化
+            gameState.upgrades.clickSize = 1;
+            gameState.upgrades.slowDown = 0;
+            gameState.upgrades.comboTime = 1;
+            
+            gameState.costs.clickSize = 100;
+            gameState.costs.slowDown = 250;
+            gameState.costs.comboTime = 400;
+
+            updateUI();
+            updateUpgradeUI();
+
+            activeBugs = [];
+            bugContainer.innerHTML = '';
+            effectContainer.innerHTML = '';
+        }
+
+        function startGame() {
+            if (gameState.isPlaying) return;
+            
+            initGame();
+            gameState.isPlaying = true;
+            
+            startOverlay.classList.add('hidden');
+            gameoverOverlay.classList.add('hidden');
+            
+            systemMessage.innerText = "DEBUGGING RUNNING...";
+            systemMessage.classList.remove('text-red-500');
+            systemMessage.classList.add('text-green-400');
+
+            // 最初のバグを数匹生成
+            spawnBug();
+            spawnBug();
+            spawnBug();
+
+            // 定期的なバグ発生
+            gameState.spawnIntervalId = setInterval(() => {
+                if (activeBugs.length < 15) {
+                    spawnBug();
+                }
+            }, 900);
+
+            // カウントダウンタイマー
+            gameState.timerIntervalId = setInterval(() => {
+                gameState.timeLeft--;
+                timerDisplay.innerText = gameState.timeLeft + 's';
+                
+                if (gameState.timeLeft <= 10) {
+                    timerDisplay.classList.add('text-red-500', 'animate-pulse');
+                } else {
+                    timerDisplay.classList.remove('text-red-500', 'animate-pulse');
+                }
+
+                if (gameState.timeLeft <= 0) {
+                    endGame();
+                }
+            }, 1000);
+
+            // アニメーションループ開始
+            requestAnimationFrame(updateBugsPhysics);
+        }
+
+        function endGame() {
+            gameState.isPlaying = false;
+            clearInterval(gameState.spawnIntervalId);
+            clearInterval(gameState.timerIntervalId);
+            clearTimeout(gameState.comboTimeoutId);
+
+            playSound('gameover');
+
+            // 残ったバグを削除
+            bugContainer.innerHTML = '';
+            activeBugs = [];
+
+            // スコア集計＆保存等
+            finalScoreText.innerText = gameState.score;
+            maxComboText.innerText = gameState.maxCombo;
+            
+            gameoverOverlay.classList.remove('hidden');
+            systemMessage.innerText = "SYSTEM SECURED. COMPLETE.";
+            systemMessage.classList.remove('text-green-400');
+            systemMessage.classList.add('text-cyan-400');
+        }
+
+        // --- バグの生成と挙動 ---
+
+        function spawnBug() {
+            if (!gameState.isPlaying) return;
+
+            // 出現確率分布：通常(70%)、ゴールド(20%)、グリッチ(10%)
+            const rand = Math.random() * 100;
+            let chosenType;
+            if (rand < 70) {
+                chosenType = BUG_TYPES[0]; // normal
+            } else if (rand < 90) {
+                chosenType = BUG_TYPES[1]; // golden
+            } else {
+                chosenType = BUG_TYPES[2]; // glitch
+            }
+
+            // ゲームエリアの寸法取得
+            const rect = gameViewport.getBoundingClientRect();
+            const width = rect.width || 600;
+            const height = rect.height || 450;
+
+            // 初期位置（画面端から少し離れた位置）
+            const x = Math.random() * (width - chosenType.size * 2) + chosenType.size;
+            const y = Math.random() * (height - chosenType.size * 2) + chosenType.size;
+
+            // 初期移動方向（ランダムな角度）
+            const angle = Math.random() * Math.PI * 2;
+            
+            // プレイヤーの「減速アップグレード」による速度補正
+            const speedModifier = 1 - (gameState.upgrades.slowDown * 0.15);
+            const speed = chosenType.baseSpeed * speedModifier;
+
+            const vx = Math.cos(angle) * speed;
+            const vy = Math.sin(angle) * speed;
+
+            // バグ要素の作成
+            const bugEl = document.createElement('div');
+            bugEl.className = 'absolute select-none transition-transform duration-100 ease-out origin-center';
+            bugEl.style.width = `${chosenType.size}px`;
+            bugEl.style.height = `${chosenType.size}px`;
+            bugEl.style.left = `${x}px`;
+            bugEl.style.top = `${y}px`;
+            bugEl.innerHTML = chosenType.svg;
+
+            // 当たり判定を補正するためのインナー要素（アップグレードLvに応じて拡大可能）
+            const hitArea = document.createElement('div');
+            hitArea.className = 'absolute inset-0 cursor-crosshair rounded-full';
+            
+            // アップグレードで判定サイズを拡大
+            const scale = gameState.upgrades.clickSize;
+            if (scale > 1) {
+                hitArea.style.transform = `scale(${scale})`;
+                // 開発用デバッグ：判定を薄く見せたい場合は以下をアンコメント
+                // hitArea.style.backgroundColor = 'rgba(0, 255, 0, 0.1)'; 
+            }
+            bugEl.appendChild(hitArea);
+
+            bugContainer.appendChild(bugEl);
+
+            const bugObj = {
+                element: bugEl,
+                hitArea: hitArea,
+                type: chosenType.type,
+                points: chosenType.points,
+                size: chosenType.size,
+                x: x,
+                y: y,
+                vx: vx,
+                vy: vy,
+                speed: speed,
+                angle: angle,
+                changeDirChance: chosenType.changeDirChance,
+                glitchTimer: chosenType.glitchy ? Math.random() * 120 + 60 : 0, // グリッチバグのワープ間隔
+                isDying: false
+            };
+
+            // クリック/タップイベント
+            // 注意: iFrameや多様なモバイル端末環境向けに、mousedown/touchstart両対応かつ重複防止
+            const captureHandler = (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (bugObj.isDying || !gameState.isPlaying) return;
+                catchBug(bugObj);
+            };
+
+            hitArea.addEventListener('mousedown', captureHandler);
+            hitArea.addEventListener('touchstart', captureHandler, { passive: false });
+
+            activeBugs.push(bugObj);
+        }
+
+        // バグの移動計算ループ
+        function updateBugsPhysics() {
+            if (!gameState.isPlaying) return;
+
+            const rect = gameViewport.getBoundingClientRect();
+            const width = rect.width;
+            const height = rect.height;
+
+            for (let i = activeBugs.length - 1; i >= 0; i--) {
+                const bug = activeBugs[i];
+                if (bug.isDying) continue;
+
+                // 確率で方向転換
+                if (Math.random() < bug.changeDirChance) {
+                    bug.angle = Math.random() * Math.PI * 2;
+                    bug.vx = Math.cos(bug.angle) * bug.speed;
+                    bug.vy = Math.sin(bug.angle) * bug.speed;
+                }
+
+                // 位置更新
+                bug.x += bug.vx;
+                bug.y += bug.vy;
+
+                // 画面端のバウンス（跳ね返り）
+                if (bug.x < 0) {
+                    bug.x = 0;
+                    bug.vx *= -1;
+                } else if (bug.x > width - bug.size) {
+                    bug.x = width - bug.size;
+                    bug.vx *= -1;
+                }
+
+                if (bug.y < 0) {
+                    bug.y = 0;
+                    bug.vy *= -1;
+                } else if (bug.y > height - bug.size) {
+                    bug.y = height - bug.size;
+                    bug.vy *= -1;
+                }
+
+                // グリッチバグ専用特殊挙動: 一定フレーム毎にランダムワープ
+                if (bug.type === 'glitch') {
+                    bug.glitchTimer--;
+                    if (bug.glitchTimer <= 0) {
+                        bug.x = Math.random() * (width - bug.size * 2) + bug.size;
+                        bug.y = Math.random() * (height - bug.size * 2) + bug.size;
+                        bug.glitchTimer = Math.random() * 120 + 60; // リセット
+                        
+                        // ワープエフェクト
+                        createGlitchEffect(bug.x + bug.size/2, bug.y + bug.size/2);
+                    }
+                }
+
+                // DOMに反映
+                // 進行方向に向きを回転させる（アングル調整）
+                const angleDeg = Math.atan2(bug.vy, bug.vx) * (180 / Math.PI) + 90; // SVGの向きに調整
+                bug.element.style.transform = `translate3d(${bug.x}px, ${bug.y}px, 0) rotate(${angleDeg}deg)`;
+            }
+
+            requestAnimationFrame(updateBugsPhysics);
+        }
+
+        // --- バグの捕獲処理 ---
+
+        function catchBug(bug) {
+            bug.isDying = true;
+
+            // SE再生
+            if (bug.type === 'golden') {
+                playSound('hit-gold');
+            } else if (bug.type === 'glitch') {
+                playSound('hit-glitch');
+            } else {
+                playSound('hit');
+            }
+
+            // コンボ処理
+            gameState.combo++;
+            if (gameState.combo > gameState.maxCombo) {
+                gameState.maxCombo = gameState.combo;
+            }
+
+            // コンボボーナス計算 (例: コンボごとに得点が10%アップ、最大3倍まで)
+            const comboMultiplier = Math.min(3, 1 + (gameState.combo - 1) * 0.1);
+            const addedPoints = Math.round(bug.points * comboMultiplier);
+            
+            gameState.score += addedPoints;
+            updateUI();
+
+            // コンボタイマー設定 (アップグレードに応じて時間を延長)
+            clearTimeout(gameState.comboTimeoutId);
+            const comboDuration = 2000 * gameState.upgrades.comboTime; // 基本2秒
+            gameState.comboTimeoutId = setTimeout(() => {
+                gameState.combo = 0;
+                comboDisplay.innerText = 'x0';
+                comboDisplay.classList.remove('scale-110', 'text-pink-400');
+            }, comboDuration);
+
+            // コンボが5の倍数に達した時にスペシャル音
+            if (gameState.combo > 1 && gameState.combo % 5 === 0) {
+                playSound('combo');
+                createComboTextEffect(bug.x + bug.size/2, bug.y, `COMBO x${gameState.combo}!`);
+            }
+
+            // スコアポップアップエフェクト
+            createScorePopup(bug.x + bug.size/2, bug.y, `+${addedPoints}`);
+
+            // 死滅/爆発アニメーション
+            createExplosion(bug.x + bug.size/2, bug.y + bug.size/2, bug.type);
+
+            // DOMから削除
+            bug.element.classList.add('scale-0', 'opacity-0');
+            setTimeout(() => {
+                bug.element.remove();
+                // 配列から除外
+                activeBugs = activeBugs.filter(b => b !== bug);
+            }, 100);
+
+            // 駆除された分を即時補充する確率
+            if (Math.random() < 0.5) {
+                spawnBug();
+            }
+        }
+
+        // --- ビジュアルエフェクト ---
+
+        // クリック地点にポップアップスコアを浮かび上がらせる
+        function createScorePopup(x, y, text) {
+            const popup = document.createElement('div');
+            popup.className = 'absolute text-xs font-pixel text-yellow-400 select-none pointer-events-none transition-all duration-700 ease-out z-20';
+            popup.style.left = `${x}px`;
+            popup.style.top = `${y}px`;
+            popup.innerText = text;
+            effectContainer.appendChild(popup);
+
+            // 上方にフェードアウトしながら消える
+            requestAnimationFrame(() => {
+                popup.style.transform = 'translateY(-40px)';
+                popup.style.opacity = '0';
+            });
+
+            setTimeout(() => popup.remove(), 700);
+        }
+
+        // スペシャルコンボメッセージ
+        function createComboTextEffect(x, y, text) {
+            const popup = document.createElement('div');
+            popup.className = 'absolute text-sm font-pixel text-pink-500 font-bold select-none pointer-events-none transition-all duration-1000 ease-out z-20 whitespace-nowrap';
+            popup.style.left = `${x - 40}px`;
+            popup.style.top = `${y - 20}px`;
+            popup.innerText = text;
+            effectContainer.appendChild(popup);
+
+            requestAnimationFrame(() => {
+                popup.style.transform = 'translateY(-60px) scale(1.2)';
+                popup.style.opacity = '0';
+            });
+
+            setTimeout(() => popup.remove(), 1000);
+        }
+
+        // バグが弾けたときの飛び散るエフェクト
+        function createExplosion(x, y, type) {
+            let color = '#ef4444';
+            if (type === 'golden') color = '#fbbf24';
+            if (type === 'glitch') color = '#a855f7';
+
+            const particleCount = 8;
+            for (let i = 0; i < particleCount; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'absolute w-2 h-2 rounded-sm select-none pointer-events-none';
+                particle.style.backgroundColor = color;
+                particle.style.left = `${x}px`;
+                particle.style.top = `${y}px`;
+
+                // ランダムな方向ベクトル
+                const angle = (i / particleCount) * Math.PI * 2 + Math.random() * 0.5;
+                const distance = 20 + Math.random() * 30;
+                const tx = Math.cos(angle) * distance;
+                const ty = Math.sin(angle) * distance;
+
+                effectContainer.appendChild(particle);
+
+                // 飛び散るアニメーション
+                particle.animate([
+                    { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+                    { transform: `translate(${tx}px, ${ty}px) scale(0)`, opacity: 0 }
+                ], {
+                    duration: 400 + Math.random() * 200,
+                    easing: 'ease-out'
+                }).onfinish = () => particle.remove();
+            }
+        }
+
+        // グリッチワープ時のデジタル矩形エフェクト
+        function createGlitchEffect(x, y) {
+            const rectCount = 3;
+            for (let i = 0; i < rectCount; i++) {
+                const rect = document.createElement('div');
+                rect.className = 'absolute border border-purple-500 select-none pointer-events-none bg-purple-500/10';
+                
+                const w = 15 + Math.random() * 30;
+                const h = 15 + Math.random() * 30;
+                rect.style.width = `${w}px`;
+                rect.style.height = `${h}px`;
+                rect.style.left = `${x - w/2}px`;
+                rect.style.top = `${y - h/2}px`;
+
+                effectContainer.appendChild(rect);
+
+                rect.animate([
+                    { transform: 'scale(0.8)', opacity: 0.8 },
+                    { transform: 'scale(1.4) skewX(20deg)', opacity: 0 }
+                ], {
+                    duration: 300,
+                    easing: 'linear'
+                }).onfinish = () => rect.remove();
+            }
+        }
+
+        // --- UIの更新ロジック ---
+
+        function updateUI() {
+            // スコアを5桁ゼロ埋め表示
+            scoreDisplay.innerText = String(gameState.score).padStart(5, '0');
+            
+            // コンボ表示の脈動エフェクト
+            if (gameState.combo > 0) {
+                comboDisplay.innerText = `x${gameState.combo}`;
+                comboDisplay.classList.add('scale-110', 'text-pink-400');
+            } else {
+                comboDisplay.innerText = 'x0';
+                comboDisplay.classList.remove('scale-110', 'text-pink-400');
+            }
+
+            // ショップボタンの購入可能状態をリアルタイム判定
+            checkAffordability();
+        }
+
+        function checkAffordability() {
+            // サイズ拡大ボタンの有効化判定
+            if (gameState.score >= gameState.costs.clickSize && gameState.upgrades.clickSize < 2.5) {
+                upgradeSizeBtn.disabled = false;
+            } else {
+                upgradeSizeBtn.disabled = true;
+            }
+
+            // 減速溶液ボタンの有効化判定
+            if (gameState.score >= gameState.costs.slowDown && gameState.upgrades.slowDown < 3) {
+                upgradeSlowBtn.disabled = false;
+            } else {
+                upgradeSlowBtn.disabled = true;
+            }
+
+            // 高速メモリ（コンボ維持）ボタンの有効化判定
+            if (gameState.score >= gameState.costs.comboTime && gameState.upgrades.comboTime < 3) {
+                upgradeComboBtn.disabled = false;
+            } else {
+                upgradeComboBtn.disabled = true;
+            }
+        }
+
+        function updateUpgradeUI() {
+            // レベル表記の更新
+            sizeLvDisp.innerText = (gameState.upgrades.clickSize === 1) ? 1 : (gameState.upgrades.clickSize === 1.4 ? 2 : (gameState.upgrades.clickSize === 1.8 ? 3 : 'MAX'));
+            slowLvDisp.innerText = gameState.upgrades.slowDown;
+            comboLvDisp.innerText = gameState.upgrades.comboTime;
+
+            // コスト表記の更新 (最大レベル時は「-」)
+            sizeCostDisp.innerText = gameState.upgrades.clickSize >= 2.2 ? 'MAX' : gameState.costs.clickSize;
+            slowCostDisp.innerText = gameState.upgrades.slowDown >= 3 ? 'MAX' : gameState.costs.slowDown;
+            comboCostDisp.innerText = gameState.upgrades.comboTime >= 3 ? 'MAX' : gameState.costs.comboTime;
+
+            // ボタンそのもののMAX表記制御
+            if (gameState.upgrades.clickSize >= 2.2) upgradeSizeBtn.innerHTML = '<div><span class="text-xs text-slate-500 block font-bold">網のサイズ拡大 (Lv MAX)</span></div>';
+            if (gameState.upgrades.slowDown >= 3) upgradeSlowBtn.innerHTML = '<div><span class="text-xs text-slate-500 block font-bold">デバッグ溶液 (Lv MAX)</span></div>';
+            if (gameState.upgrades.comboTime >= 3) upgradeComboBtn.innerHTML = '<div><span class="text-xs text-slate-500 block font-bold">高速メモリ (Lv MAX)</span></div>';
+        }
+
+        // --- アップグレード購入処理 ---
+
+        upgradeSizeBtn.addEventListener('click', () => {
+            if (gameState.score >= gameState.costs.clickSize && gameState.upgrades.clickSize < 2.2) {
+                gameState.score -= gameState.costs.clickSize;
+                
+                // 補正レベルアップ: 1 -> 1.4 -> 1.8 -> 2.2 (MAX)
+                gameState.upgrades.clickSize += 0.4;
+                gameState.costs.clickSize = Math.round(gameState.costs.clickSize * 2.2);
+
+                playSound('upgrade');
+                updateUI();
+                updateUpgradeUI();
+                systemMessage.innerText = "UPGRADED: CLICK RADIUS EXPANDED!";
+                
+                // 既存のすべてのバグ当たり判定にサイズ変更を適用
+                activeBugs.forEach(bug => {
+                    bug.hitArea.style.transform = `scale(${gameState.upgrades.clickSize})`;
+                });
+            }
+        });
+
+        upgradeSlowBtn.addEventListener('click', () => {
+            if (gameState.score >= gameState.costs.slowDown && gameState.upgrades.slowDown < 3) {
+                gameState.score -= gameState.costs.slowDown;
+                
+                gameState.upgrades.slowDown += 1;
+                gameState.costs.slowDown = Math.round(gameState.costs.slowDown * 2.5);
+
+                playSound('upgrade');
+                updateUI();
+                updateUpgradeUI();
+                systemMessage.innerText = "UPGRADED: BUGS SLOWED DOWN!";
+
+                // 既存のバグの速度を瞬時に低下させる
+                const speedModifier = 1 - (gameState.upgrades.slowDown * 0.15);
+                activeBugs.forEach(bug => {
+                    const baseType = BUG_TYPES.find(t => t.type === bug.type);
+                    bug.speed = baseType.baseSpeed * speedModifier;
+                    bug.vx = Math.cos(bug.angle) * bug.speed;
+                    bug.vy = Math.sin(bug.angle) * bug.speed;
+                });
+            }
+        });
+
+        upgradeComboBtn.addEventListener('click', () => {
+            if (gameState.score >= gameState.costs.comboTime && gameState.upgrades.comboTime < 3) {
+                gameState.score -= gameState.costs.comboTime;
+                
+                gameState.upgrades.comboTime += 1;
+                gameState.costs.comboTime = Math.round(gameState.costs.comboTime * 3);
+
+                playSound('upgrade');
+                updateUI();
+                updateUpgradeUI();
+                systemMessage.innerText = "UPGRADED: COMBO TIME INCREMENTED!";
+            }
+        });
+
+        // --- イベントリスナー登録 ---
+
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+
+        // ロード完了時に動作確認
+        window.onload = () => {
+            initGame();
+        };
+    </script>
+</body>
+</html>
