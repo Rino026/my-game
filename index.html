@@ -2,949 +2,1306 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>バグ・ハンター (Bug Hunter)</title>
-    <!-- Tailwind CSS (Aesthetics & Layout) -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>横浜美術大学 2.5Dキャンパス迷路</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- FontAwesome (For Icons) -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=DotGothic16&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=DotGothic16&family=Noto+Sans+JP:wght@400;700&display=swap');
         
-        /* レトロなピクセルアート調のフォント設定 */
-        .font-pixel {
-            font-family: 'Press Start 2P', 'DotGothic16', monospace;
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            touch-action: none;
         }
-        
-        /* 虫（バグ）のドット絵風CSSアニメーション */
-        @keyframes leg-wiggle {
-            0%, 100% { transform: scaleY(1); }
-            50% { transform: scaleY(0.8) scaleX(1.1); }
+        .pixel-font {
+            font-family: 'DotGothic16', sans-serif;
         }
-        .bug-legs {
-            animation: leg-wiggle 0.15s infinite;
-        }
-
-        /* カスタムカーソル（虫取り網風） */
-        .game-area-cursor {
-            cursor: crosshair;
-        }
-
-        /* 画面外に飛び出さないためのコンテナスタイル */
-        #game-viewport {
+        /* キャンバスのコンテナ用 */
+        #canvas-container {
             position: relative;
-            overflow: hidden;
-        }
-
-        /* ピクセル風の境界線 */
-        .pixel-border {
-            border-style: solid;
-            border-width: 4px;
-            border-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12'><path d='M2 2h2v2H2zm2-2h2v2H4zm2 2h2v2H6zm2-2h2v2H8zm2 2h2v2h-2z' fill='%23333'/></svg>") 4 repeat;
+            aspect-ratio: 4 / 3;
+            width: 100%;
+            max-width: 800px;
         }
     </style>
 </head>
-<body class="bg-slate-900 text-white min-h-screen flex flex-col items-center justify-between font-pixel select-none p-4">
+<body class="bg-slate-950 text-white min-h-screen flex flex-col items-center justify-between p-2 md:p-4 selection:bg-pink-500 selection:text-white">
 
-    <!-- ヘッダー（タイトル & スコア） -->
-    <header class="w-full max-w-4xl flex flex-col md:flex-row justify-between items-center gap-4 bg-slate-800 p-4 rounded-xl border-4 border-slate-700 shadow-2xl">
-        <div>
-            <h1 class="text-xl md:text-2xl text-green-400 font-pixel tracking-wider flex items-center gap-2">
-                <i class="fa-solid fa-bug animate-bounce"></i> BUG_HUNTER.EXE
-            </h1>
-            <p class="text-xs text-slate-400 font-sans mt-1">画面を逃げ回るバグを素早くクリックして駆除せよ！</p>
-        </div>
-        
-        <div class="flex gap-6 text-sm md:text-base">
-            <div class="bg-slate-950 px-4 py-2 rounded border border-slate-700">
-                <span class="text-slate-400 text-xs block">SCORE</span>
-                <span id="score-display" class="text-yellow-400 font-pixel text-lg">00000</span>
-            </div>
-            <div class="bg-slate-950 px-4 py-2 rounded border border-slate-700">
-                <span class="text-slate-400 text-xs block">COMBO</span>
-                <span id="combo-display" class="text-pink-500 font-pixel text-lg">x0</span>
-            </div>
-            <div class="bg-slate-950 px-4 py-2 rounded border border-slate-700">
-                <span class="text-slate-400 text-xs block">TIME LEFT</span>
-                <span id="timer-display" class="text-cyan-400 font-pixel text-lg">60s</span>
-            </div>
-        </div>
+    <!-- ヘッダー -->
+    <header class="w-full max-w-4xl text-center my-2">
+        <h1 class="text-2xl md:text-4xl font-bold tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-pink-400 via-amber-300 to-emerald-400 pixel-font">
+            横浜美術大学 キャンパス迷路 3D
+        </h1>
+        <p class="text-xs md:text-sm text-slate-300 mt-1">
+            緑豊かな芝生を駆け抜け、散らばった「画材」を集めて「7号館」へ急げ！
+        </p>
     </header>
 
-    <!-- メインゲーム画面 -->
-    <main class="w-full max-w-4xl my-4 flex-grow flex flex-col md:flex-row gap-4">
+    <!-- メインコンテンツ -->
+    <main class="w-full max-w-4xl flex flex-col items-center gap-4 flex-grow justify-center">
         
-        <!-- ゲームプレイエリア -->
-        <div id="game-viewport" class="flex-grow h-[450px] md:h-auto bg-slate-950 rounded-2xl border-4 border-slate-700 relative game-area-cursor overflow-hidden shadow-inner">
-            <!-- グリッド背景風のデザイン -->
-            <div class="absolute inset-0 bg-[linear-gradient(to_right,#1e293b_1px,transparent_1px),linear-gradient(to_bottom,#1e293b_1px,transparent_1px)] bg-[size:40px_40px] opacity-30"></div>
+        <!-- ゲーム画面 & UI -->
+        <div class="w-full flex flex-col items-center bg-slate-900/90 p-3 md:p-4 rounded-2xl border border-slate-800 shadow-2xl backdrop-blur-sm">
             
-            <!-- ゲーム開始前のオーバーレイ -->
-            <div id="start-overlay" class="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center text-center z-30 p-6">
-                <h2 class="text-2xl md:text-3xl text-green-400 mb-4 animate-pulse">DEBUG START!</h2>
-                <p class="text-xs md:text-sm text-slate-300 max-w-md mb-8 leading-relaxed font-sans">
-                    制限時間内に、画面をチョロチョロ動く様々な「バグ」をクリックして捕獲してください。<br>
-                    連続で捕まえるとコンボが発生し、高得点を得られます！
-                </p>
-                <button id="start-btn" class="px-8 py-4 bg-green-500 hover:bg-green-400 text-slate-950 font-bold text-lg rounded-xl border-b-4 border-green-700 active:border-b-0 active:translate-y-1 transition-all">
-                    ゲーム開始
-                </button>
+            <!-- ステータスバー -->
+            <div class="w-full max-w-[800px] flex justify-between items-center mb-2 px-2 text-sm md:text-base font-bold pixel-font">
+                <div class="flex items-center gap-4">
+                    <span class="text-rose-400 flex items-center gap-1">
+                        HP: <span id="hp-display" class="text-white">❤❤❤</span>
+                    </span>
+                    <span class="text-amber-300 flex items-center gap-1">
+                        画材: <span id="score-display" class="text-white">0 / 8</span>
+                    </span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <span id="game-status-text" class="text-emerald-400 animate-pulse text-xs md:text-sm">
+                        散らばった画材をすべて回収せよ！
+                    </span>
+                    <span class="text-sky-300">
+                        TIME: <span id="time-display" class="text-white">0s</span>
+                    </span>
+                </div>
             </div>
 
-            <!-- ゲーム終了時のオーバーレイ -->
-            <div id="gameover-overlay" class="absolute inset-0 bg-slate-950/95 flex flex-col items-center justify-center text-center z-30 p-6 hidden">
-                <h2 class="text-3xl text-red-500 mb-2">DEBUG COMPLETE!</h2>
-                <p class="text-xs text-slate-400 font-sans mb-6">全てのシステムバグが解析・処理されました。</p>
+            <!-- キャンバス本体 -->
+            <div id="canvas-container" class="border-4 border-slate-700 rounded-lg overflow-hidden bg-slate-950 shadow-inner">
+                <canvas id="gameCanvas" class="w-full h-full block"></canvas>
                 
-                <div class="bg-slate-900 p-6 rounded-xl border-2 border-slate-800 mb-8 w-64">
-                    <span class="text-slate-400 text-xs block mb-1">FINAL SCORE</span>
-                    <span id="final-score" class="text-3xl text-yellow-400">0</span>
-                    <div class="mt-4 text-xs text-slate-400 font-sans">
-                        最大コンボ: <span id="max-combo" class="text-pink-500 font-pixel">0</span>
-                    </div>
-                </div>
+                <!-- スタート/オーバーレイ画面 -->
+                <div id="overlay" class="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center p-6 text-center transition-opacity duration-300">
+                    <div id="overlay-content" class="max-w-md">
+                        <h2 id="overlay-title" class="text-3xl md:text-4xl font-bold mb-4 text-amber-300 pixel-font">キャンパス探索開始！</h2>
+                        <p id="overlay-desc" class="text-sm md:text-base text-slate-300 mb-6 leading-relaxed">
+                            あなたは横浜美大の学生です。広大な<span class="text-emerald-400 font-bold">「中央芝生エリア」</span>を抜け、各地に散らばった大切な<span class="text-amber-300 font-bold">「画材（コピックや絵の具など）」</span>をすべて回収し、北東にある巨大な<span class="text-pink-400 font-bold">「7号館（GOAL）」</span>に提出してください！<br>
+                            <span class="text-rose-400 font-bold">※ 締め切り間近で走り回る教授や、動き出した謎の彫刻像に当たるとHPが減ってしまいます！</span>
+                        </p>
+                        
+                        <!-- 操作説明 -->
+                        <div class="bg-slate-900/85 p-4 rounded-lg text-left mb-6 border border-slate-700 text-xs md:text-sm space-y-2">
+                            <p class="font-bold text-amber-300">💡 画面の障害物・オブジェクトの見分け方:</p>
+                            <p class="flex items-center gap-2">
+                                <span class="inline-block w-4 h-4 bg-[#10b981] border border-emerald-400 rounded-full"></span>
+                                <span><strong class="text-emerald-400">キャンパス外周・生け垣（もこもこ緑）</strong>: 通れない生け垣です。（画材は絶対隠れない最前面レイヤーで描画されています！）</span>
+                            </p>
+                            <p class="flex items-center gap-2">
+                                <span class="inline-block w-4 h-4 bg-[#f59e0b] border border-white rounded"></span>
+                                <span><strong class="text-amber-400">木製イーゼル＆キャンバス</strong>: 構内上部にある、明るい色調の「通れない壁」です。</span>
+                            </p>
+                            <p class="flex items-center gap-2">
+                                <span class="inline-block w-4 h-4 bg-[#e2e8f0] border border-slate-400 rounded-full"></span>
+                                <span><strong class="text-slate-200">石膏デッサン像</strong>: 通れない「障害物」です。</span>
+                            </p>
+                            <p class="flex items-center gap-2">
+                                <span class="inline-block w-4 h-4 bg-[#4f46e5] border border-pink-400 rounded"></span>
+                                <span><strong class="text-pink-400">7号館（GOAL）</strong>: 右上にあるメインゴール！3方向に伸びる独特のウイング形状と屋上の円盤、壁画グラフィティが特徴です！</span>
+                            </p>
+                            <p class="pt-2">・パソコン: <span class="bg-slate-800 px-1.5 py-0.5 rounded font-mono">↑ ↓ ← →</span> / <span class="bg-slate-800 px-1.5 py-0.5 rounded font-mono">W A S D</span> 移動</p>
+                            <p>・スマホ: 画面下の十字キー、または画面を直接ドラッグ</p>
+                        </div>
 
-                <button id="restart-btn" class="px-8 py-4 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-lg rounded-xl border-b-4 border-cyan-700 active:border-b-0 active:translate-y-1 transition-all">
-                    もう一度挑戦
-                </button>
-            </div>
-
-            <!-- ゲーム中の動的要素（バグ、エフェクト等）がここに配置されます -->
-            <div id="bug-container" class="absolute inset-0 pointer-events-auto"></div>
-            <!-- エフェクト用レイヤー -->
-            <div id="effect-container" class="absolute inset-0 pointer-events-none z-10"></div>
-        </div>
-
-        <!-- サイドバー: ショップ & ステータス -->
-        <div class="w-full md:w-80 flex flex-col gap-4">
-            <!-- プレイヤーパワーアップショップ -->
-            <div class="bg-slate-800 p-4 rounded-xl border-4 border-slate-700 shadow-xl flex-grow">
-                <h3 class="text-sm text-yellow-400 mb-4 border-b border-slate-700 pb-2 flex items-center gap-2">
-                    <i class="fa-solid fa-cart-shopping"></i> アップグレード
-                </h3>
-
-                <div class="flex flex-col gap-3">
-                    <!-- アップグレード 1: クリック判定拡大 -->
-                    <button id="upgrade-size" class="w-full text-left bg-slate-900 hover:bg-slate-950 p-3 rounded-lg border border-slate-700 flex justify-between items-center transition-all disabled:opacity-50 disabled:cursor-not-allowed">
-                        <div>
-                            <span class="text-xs text-green-400 block font-bold">網のサイズ拡大 (Lv <span id="size-lv">1</span>)</span>
-                            <span class="text-[10px] text-slate-400 font-sans">バグを捕まえやすくします</span>
-                        </div>
-                        <div class="text-right">
-                            <span class="text-xs bg-yellow-600 px-2 py-1 rounded text-white font-pixel block"><span id="size-cost">100</span> pts</span>
-                        </div>
-                    </button>
-
-                    <!-- アップグレード 2: 減速トラップ -->
-                    <button id="upgrade-slow" class="w-full text-left bg-slate-900 hover:bg-slate-950 p-3 rounded-lg border border-slate-700 flex justify-between items-center transition-all disabled:opacity-50 disabled:cursor-not-allowed">
-                        <div>
-                            <span class="text-xs text-cyan-400 block font-bold">デバッグ溶液 (Lv <span id="slow-lv">0</span>)</span>
-                            <span class="text-[10px] text-slate-400 font-sans">バグの移動速度が低下します</span>
-                        </div>
-                        <div class="text-right">
-                            <span class="text-xs bg-yellow-600 px-2 py-1 rounded text-white font-pixel block"><span id="slow-cost">250</span> pts</span>
-                        </div>
-                    </button>
-
-                    <!-- アップグレード 3: コンボ維持時間 -->
-                    <button id="upgrade-combo" class="w-full text-left bg-slate-900 hover:bg-slate-950 p-3 rounded-lg border border-slate-700 flex justify-between items-center transition-all disabled:opacity-50 disabled:cursor-not-allowed">
-                        <div>
-                            <span class="text-xs text-pink-400 block font-bold">高速メモリ (Lv <span id="combo-lv">1</span>)</span>
-                            <span class="text-[10px] text-slate-400 font-sans">コンボの有効時間が延びます</span>
-                        </div>
-                        <div class="text-right">
-                            <span class="text-xs bg-yellow-600 px-2 py-1 rounded text-white font-pixel block"><span id="combo-cost">400</span> pts</span>
-                        </div>
-                    </button>
-                </div>
-
-                <!-- ヘルプ・バグ解説 -->
-                <div class="mt-4 bg-slate-900 p-3 rounded-lg border border-slate-700">
-                    <h4 class="text-[10px] text-slate-400 mb-2">バグの種類</h4>
-                    <div class="grid grid-cols-1 gap-2 text-[10px] font-sans">
-                        <div class="flex items-center gap-2">
-                            <span class="w-3 h-3 bg-red-500 rounded-full inline-block"></span>
-                            <span class="text-red-400 font-bold">通常バグ:</span> 基本種。10 pts
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <span class="w-3 h-3 bg-yellow-400 rounded-full inline-block animate-pulse"></span>
-                            <span class="text-yellow-400 font-bold">ゴールドバグ:</span> 超高速。50 pts
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <span class="w-3 h-3 bg-purple-500 rounded-full inline-block"></span>
-                            <span class="text-purple-400 font-bold">グリッチバグ:</span> ワープする。100 pts
-                        </div>
+                        <button id="start-btn" class="px-8 py-3 bg-gradient-to-r from-pink-500 to-rose-600 hover:from-pink-600 hover:to-rose-700 text-white font-bold text-lg rounded-full shadow-lg transform hover:scale-105 transition active:scale-95 pixel-font">
+                            探索を始める！
+                        </button>
                     </div>
                 </div>
             </div>
 
-            <!-- スコア掲示板風メッセージ -->
-            <div class="bg-slate-800 p-3 rounded-xl border-4 border-slate-700 shadow-xl text-center">
-                <p id="system-message" class="text-xs text-green-400 animate-pulse">SYSTEM READY... CHOOSE PLAY</p>
+            <!-- スマートフォン用バーチャルコントローラー -->
+            <div class="w-full flex justify-center items-center gap-6 mt-4 md:hidden">
+                <div class="flex flex-col items-center gap-1">
+                    <div class="grid grid-cols-3 gap-2">
+                        <div></div>
+                        <button id="btn-up" class="w-12 h-12 bg-slate-700 active:bg-pink-500 rounded-xl flex items-center justify-center text-xl font-bold select-none">▲</button>
+                        <div></div>
+                        <button id="btn-left" class="w-12 h-12 bg-slate-700 active:bg-pink-500 rounded-xl flex items-center justify-center text-xl font-bold select-none">◀</button>
+                        <div class="w-12 h-12 bg-slate-800 rounded-full flex items-center justify-center text-xs text-slate-500 font-bold select-none">PAD</div>
+                        <button id="btn-right" class="w-12 h-12 bg-slate-700 active:bg-pink-500 rounded-xl flex items-center justify-center text-xl font-bold select-none">▶</button>
+                        <div></div>
+                        <button id="btn-down" class="w-12 h-12 bg-slate-700 active:bg-pink-500 rounded-xl flex items-center justify-center text-xl font-bold select-none">▼</button>
+                        <div></div>
+                    </div>
+                </div>
             </div>
+
         </div>
 
+        <!-- ミニ案内・クレジット -->
+        <div class="w-full text-center text-slate-400 text-xs flex flex-col md:flex-row justify-center items-center gap-2 md:gap-6">
+            <span>🎨 横浜美術大学非公式トリビュートファンゲーム</span>
+            <span class="hidden md:inline">|</span>
+            <span>📍 7号館: ビジュアルデザイン・グラフィック等、美大クリエイティブの象徴的シンボル</span>
+        </div>
     </main>
 
     <!-- フッター -->
-    <footer class="w-full max-w-4xl text-center text-[10px] text-slate-500 font-sans mt-2">
-        &copy; 2026 BUG HUNTER - Retro Pixel Clicker Game. All rights reserved.
+    <footer class="w-full text-center text-slate-600 text-[10px] my-2">
+        &copy; 2026 Yokohama University of Art Campus Maze Game.
     </footer>
 
-    <!-- JSロジック -->
+    <!-- ゲームロジックJavaScript -->
     <script>
-        // --- ゲーム状態管理用オブジェクト ---
-        const gameState = {
-            isPlaying: false,
+        // --- ゲーム状態管理 ---
+        const game = {
+            state: 'START', // START, PLAYING, GAMEOVER, CLEAR
             score: 0,
-            combo: 0,
-            maxCombo: 0,
-            timeLeft: 60,
-            comboTimeoutId: null,
-            spawnIntervalId: null,
-            timerIntervalId: null,
-            
-            // アップグレードステータス
-            upgrades: {
-                clickSize: 1, // クリックの当たり判定倍率 (1 = 標準, 1.3, 1.6, 2.0...)
-                slowDown: 0,   // バグの速度減少率 (0 = なし, 1 = 15%, 2 = 30%, 3 = 45%減速)
-                comboTime: 1   // コンボ受付時間倍率 (1 = 2秒, 2 = 3秒, 3 = 4秒)
-            },
-            
-            // アップグレードコスト
-            costs: {
-                clickSize: 100,
-                slowDown: 250,
-                comboTime: 400
-            }
+            maxScore: 8,
+            hp: 3,
+            maxHp: 3,
+            time: 0,
+            timerInterval: null,
+            lastTime: 0,
+            keys: {},
+            touchStart: { x: 0, y: 0 },
+            touchActive: false
         };
 
-        // --- DOM要素取得 ---
-        const gameViewport = document.getElementById('game-viewport');
-        const bugContainer = document.getElementById('bug-container');
-        const effectContainer = document.getElementById('effect-container');
-        const startOverlay = document.getElementById('start-overlay');
-        const gameoverOverlay = document.getElementById('gameover-overlay');
+        // --- キャンバスと描画設定 ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
         
-        const startBtn = document.getElementById('start-btn');
-        const restartBtn = document.getElementById('restart-btn');
-        
-        const scoreDisplay = document.getElementById('score-display');
-        const comboDisplay = document.getElementById('combo-display');
-        const timerDisplay = document.getElementById('timer-display');
-        const systemMessage = document.getElementById('system-message');
-        
-        const finalScoreText = document.getElementById('final-score');
-        const maxComboText = document.getElementById('max-combo');
+        // 論理解像度 (ゲーム計算用。アスペクト比 4:3 固定)
+        const VIEW_WIDTH = 800;
+        const VIEW_HEIGHT = 600;
 
-        // アップグレード関連DOM
-        const upgradeSizeBtn = document.getElementById('upgrade-size');
-        const upgradeSlowBtn = document.getElementById('upgrade-slow');
-        const upgradeComboBtn = document.getElementById('upgrade-combo');
-        const sizeLvDisp = document.getElementById('size-lv');
-        const slowLvDisp = document.getElementById('slow-lv');
-        const comboLvDisp = document.getElementById('combo-lv');
-        const sizeCostDisp = document.getElementById('size-cost');
-        const slowCostDisp = document.getElementById('slow-cost');
-        const comboCostDisp = document.getElementById('combo-cost');
+        // --- キャンパスマップデザイン (グリッドシステム) ---
+        // 16x12 グリッド。各セル 50px
+        const GRID_SIZE = 50;
+        const COLS = 16;
+        const ROWS = 12;
 
-        // --- バグ（虫）の種類定義 ---
-        const BUG_TYPES = [
-            {
-                type: 'normal',
-                color: '#ef4444', // 赤
-                secondaryColor: '#991b1b',
-                points: 10,
-                baseSpeed: 2.5,
-                changeDirChance: 0.02,
-                size: 32,
-                glitchy: false,
-                svg: `<svg viewBox="0 0 100 100" class="w-full h-full">
-                        <!-- 足 -->
-                        <g class="bug-legs" stroke="#ef4444" stroke-width="8" stroke-linecap="round">
-                            <line x1="20" y1="30" x2="40" y2="40" />
-                            <line x1="20" y1="50" x2="40" y2="50" />
-                            <line x1="20" y1="70" x2="40" y2="60" />
-                            <line x1="80" y1="30" x2="60" y2="40" />
-                            <line x1="80" y1="50" x2="60" y2="50" />
-                            <line x1="80" y1="70" x2="60" y2="60" />
-                        </g>
-                        <!-- 触覚 -->
-                        <path d="M40 20 Q30 5 20 10" fill="none" stroke="#991b1b" stroke-width="6" stroke-linecap="round"/>
-                        <path d="M60 20 Q70 5 80 10" fill="none" stroke="#991b1b" stroke-width="6" stroke-linecap="round"/>
-                        <!-- 体 -->
-                        <rect x="35" y="25" width="30" height="55" rx="15" fill="#ef4444" />
-                        <!-- 頭 -->
-                        <circle cx="50" cy="28" r="14" fill="#991b1b" />
-                        <!-- 目 -->
-                        <rect x="42" y="22" width="4" height="4" fill="#ffffff" />
-                        <rect x="54" y="22" width="4" height="4" fill="#ffffff" />
-                      </svg>`
-            },
-            {
-                type: 'golden',
-                color: '#fbbf24', // 金・黄色
-                secondaryColor: '#b45309',
-                points: 50,
-                baseSpeed: 5.0, // 超高速
-                changeDirChance: 0.05,
-                size: 24, // 小さくて狙いにくい
-                glitchy: false,
-                svg: `<svg viewBox="0 0 100 100" class="w-full h-full">
-                        <g class="bug-legs" stroke="#fbbf24" stroke-width="8" stroke-linecap="round">
-                            <line x1="15" y1="25" x2="40" y2="40" />
-                            <line x1="10" y1="50" x2="40" y2="50" />
-                            <line x1="15" y1="75" x2="40" y2="60" />
-                            <line x1="85" y1="25" x2="60" y2="40" />
-                            <line x1="90" y1="50" x2="60" y2="50" />
-                            <line x1="85" y1="75" x2="60" y2="60" />
-                        </g>
-                        <path d="M40 20 Q30 0 15 5" fill="none" stroke="#b45309" stroke-width="6" stroke-linecap="round"/>
-                        <path d="M60 20 Q70 0 85 5" fill="none" stroke="#b45309" stroke-width="6" stroke-linecap="round"/>
-                        <rect x="35" y="25" width="30" height="55" rx="15" fill="#fbbf24" />
-                        <circle cx="50" cy="28" r="14" fill="#b45309" />
-                        <rect x="42" y="22" width="4" height="4" fill="#ffffff" />
-                        <rect x="54" y="22" width="4" height="4" fill="#ffffff" />
-                      </svg>`
-            },
-            {
-                type: 'glitch',
-                color: '#a855f7', // 紫（グリッチ）
-                secondaryColor: '#6b21a8',
-                points: 100,
-                baseSpeed: 2.0,
-                changeDirChance: 0.01,
-                size: 38,
-                glitchy: true, // 特殊挙動（ワープ）あり
-                svg: `<svg viewBox="0 0 100 100" class="w-full h-full">
-                        <g class="bug-legs" stroke="#a855f7" stroke-width="8" stroke-linecap="round">
-                            <line x1="20" y1="30" x2="40" y2="40" />
-                            <line x1="15" y1="50" x2="40" y2="50" />
-                            <line x1="20" y1="70" x2="40" y2="60" />
-                            <line x1="80" y1="30" x2="60" y2="40" />
-                            <line x1="85" y1="50" x2="60" y2="50" />
-                            <line x1="80" y1="70" x2="60" y2="60" />
-                        </g>
-                        <!-- ピクセル風の羽/アンテナ -->
-                        <rect x="30" y="5" width="8" height="15" fill="#6b21a8" />
-                        <rect x="62" y="5" width="8" height="15" fill="#6b21a8" />
-                        <!-- カクカクした体 -->
-                        <rect x="30" y="20" width="40" height="60" fill="#a855f7" />
-                        <rect x="40" y="30" width="20" height="40" fill="#6b21a8" />
-                        <!-- デジタル・アイ -->
-                        <rect x="36" y="26" width="6" height="6" fill="#00ffff" />
-                        <rect x="58" y="26" width="6" height="6" fill="#00ffff" />
-                      </svg>`
-            }
+        // マップの種類:
+        // 0: 通路（明るい舗装路タイル。歩行可）
+        // 1: 壁/建物（キャンバス＆木製イーゼル。進入不可）
+        // 2: 芝生エリア（スピードアップ、鮮やかな緑。歩行可）
+        // 3: 画材溜まり泥トラップ（スピードダウン、濃い茶色。歩行可）
+        // 4: 7号館エリア（ゴール地点。すべての画材を集めるまで進入不可）
+        // 5: 横浜美大シンボル石膏デッサン像（進入不可）
+        // 6: キャンパス外周・お洒落なもこもこ生け垣（進入不可）
+
+        const mapGrid = [
+            [6,6,6,6,6,6,6,6,6,6,6,4,4,4,4,6], // 上部生け垣＆7号館
+            [6,0,0,0,0,0,0,0,0,0,0,4,4,4,4,6], 
+            [6,0,0,0,0,0,0,0,0,2,2,4,4,4,4,6], // 7号館入り口
+            [6,0,3,3,0,0,0,0,0,2,2,2,0,0,0,6], 
+            [6,0,3,3,0,1,0,1,0,2,2,2,2,2,0,6], // 中央上部の可愛いアトリエイーゼル（1）のみ
+            [6,0,0,0,0,1,5,1,0,2,2,2,2,2,0,6], 
+            [6,0,0,0,0,0,0,0,0,2,2,2,2,2,0,6], 
+            [6,0,0,0,0,1,0,1,0,0,2,2,2,0,0,6], 
+            [6,0,5,5,0,0,0,0,0,0,0,0,0,0,0,6], 
+            [6,0,5,5,0,0,0,0,0,0,0,3,0,0,0,6], 
+            [6,0,0,0,0,0,0,0,0,0,0,3,0,0,0,6], 
+            [6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6]  // 最下部境界も生け垣に！
         ];
 
-        // アクティブなバグを保持する配列
-        let activeBugs = [];
+        // 7号館の入り口座標 (確実に歩いて到達できる自動ドアのある場所)
+        const GOAL_TILE = { x: 12, y: 2 };
 
-        // --- 音声代わりにWeb Audio APIを使用したSE生成 ---
-        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        
-        function playSound(type) {
-            if (audioCtx.state === 'suspended') {
-                audioCtx.resume();
+        // --- 【超重要】2.5Dの見た目に完全に一致させた衝突判定システム ---
+        // 立体表現の「はみ出し高さ(h)」を長方形として上に拡張し、キャラクターがオブジェクトの天面にめり込まないようにします。
+        function checkWallCollision(px, py, radius) {
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const tile = mapGrid[r][c];
+                    
+                    let isWall = false;
+                    if (tile === 1 || tile === 5 || tile === 6) {
+                        isWall = true;
+                    } else if (tile === 4) {
+                        // 7号館
+                        if (game.score < game.maxScore) {
+                            isWall = true;
+                        } else {
+                            // 画材回収後でも、入り口タイル(12,2)以外は壁として衝突する
+                            if (!(c === GOAL_TILE.x && r === GOAL_TILE.y)) {
+                                isWall = true;
+                            }
+                        }
+                    }
+
+                    if (isWall) {
+                        const minX = c * GRID_SIZE;
+                        const maxX = (c + 1) * GRID_SIZE;
+                        
+                        // 2.5Dのオブジェクトの「高さによる見かけの天面」を衝突領域として上に拡張
+                        let h = 34; // 生け垣・イーゼル・石膏像の天面のせり出し高さ
+                        if (tile === 4) h = 44; // 7号館は特に巨大なので大きめに
+                        
+                        const minY = r * GRID_SIZE - h;
+                        const maxY = (r + 1) * GRID_SIZE;
+
+                        // 円と拡張長方形 of wall との衝突判定
+                        const closestX = Math.max(minX, Math.min(px, maxX));
+                        const closestY = Math.max(minY, Math.min(py, maxY));
+
+                        const distX = px - closestX;
+                        const distY = py - closestY;
+                        const distance = Math.sqrt(distX * distX + distY * distY);
+
+                        if (distance < radius) {
+                            return true; // 衝突検出
+                        }
+                    }
+                }
             }
-            
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
+            return false;
+        }
 
-            const now = audioCtx.currentTime;
+        // --- STREAMING_CHUNK: Defining Entity classes... ---
+        // --- エンティティクラス定義 ---
 
-            if (type === 'hit') {
-                // キャッチ音（ピコッという高音）
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(300, now);
-                osc.frequency.exponentialRampToValueAtTime(1200, now + 0.15);
-                gain.gain.setValueAtTime(0.3, now);
-                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
-                osc.start(now);
-                osc.stop(now + 0.15);
-            } else if (type === 'hit-gold') {
-                // ゴールドキャッチ音（きらびやかな音）
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(800, now);
-                osc.frequency.exponentialRampToValueAtTime(2000, now + 0.25);
-                gain.gain.setValueAtTime(0.3, now);
-                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
-                osc.start(now);
-                osc.stop(now + 0.25);
-            } else if (type === 'hit-glitch') {
-                // グリッチキャッチ音（デジタルノイズ風）
-                osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(100, now);
-                osc.frequency.linearRampToValueAtTime(50, now + 0.1);
-                osc.frequency.exponentialRampToValueAtTime(1500, now + 0.3);
-                gain.gain.setValueAtTime(0.2, now);
-                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
-                osc.start(now);
-                osc.stop(now + 0.3);
-            } else if (type === 'combo') {
-                // コンボ獲得音
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(523.25, now); // C5
-                osc.frequency.setValueAtTime(659.25, now + 0.08); // E5
-                osc.frequency.setValueAtTime(783.99, now + 0.16); // G5
-                gain.gain.setValueAtTime(0.25, now);
-                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
-                osc.start(now);
-                osc.stop(now + 0.3);
-            } else if (type === 'upgrade') {
-                // アップグレード成功音
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(440, now);
-                osc.frequency.exponentialRampToValueAtTime(880, now + 0.15);
-                gain.gain.setValueAtTime(0.2, now);
-                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
-                osc.start(now);
-                osc.stop(now + 0.2);
-            } else if (type === 'gameover') {
-                // ゲーム終了ジングル
-                osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(300, now);
-                osc.frequency.linearRampToValueAtTime(150, now + 0.5);
-                gain.gain.setValueAtTime(0.3, now);
-                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
-                osc.start(now);
-                osc.stop(now + 0.5);
+        // 1. プレイヤー
+        class Player {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.radius = 16;
+                this.baseSpeed = 3.5;
+                this.speed = 3.5;
+                this.color = '#ff6b6b';
+                this.angle = 0;
+                this.animFrame = 0;
+            }
+
+            update() {
+                // 現在位置のタイル効果を適用
+                const gridX = Math.floor(this.x / GRID_SIZE);
+                const gridY = Math.floor(this.y / GRID_SIZE);
+                
+                let tileType = 0;
+                if (gridX >= 0 && gridX < COLS && gridY >= 0 && gridY < ROWS) {
+                    tileType = mapGrid[gridY][gridX];
+                }
+
+                // 地形によるスピード変化
+                if (tileType === 2) {
+                    this.speed = this.baseSpeed * 1.4; // 芝生は速い！
+                } else if (tileType === 3) {
+                    this.speed = this.baseSpeed * 0.5; // 画材溜まりは遅い...
+                } else {
+                    this.speed = this.baseSpeed;
+                }
+
+                // キー入力移動
+                let dx = 0;
+                let dy = 0;
+
+                if (game.keys['ArrowUp'] || game.keys['w'] || game.keys['W']) dy -= 1;
+                if (game.keys['ArrowDown'] || game.keys['s'] || game.keys['S']) dy += 1;
+                if (game.keys['ArrowLeft'] || game.keys['a'] || game.keys['A']) dx -= 1;
+                if (game.keys['ArrowRight'] || game.keys['d'] || game.keys['D']) dx += 1;
+
+                // バーチャルボタン/タッチ移動の反映
+                if (game.touchActive) {
+                    dx = game.touchDirX;
+                    dy = game.touchDirY;
+                }
+
+                if (dx !== 0 || dy !== 0) {
+                    // ベクトルの正規化
+                    const length = Math.sqrt(dx * dx + dy * dy);
+                    const moveX = (dx / length) * this.speed;
+                    const moveY = (dy / length) * this.speed;
+
+                    // 衝突判定付きで移動
+                    this.moveWithCollision(moveX, 0);
+                    this.moveWithCollision(0, moveY);
+
+                    this.angle = Math.atan2(dy, dx);
+                    this.animFrame += 0.15;
+                }
+            }
+
+            moveWithCollision(mx, my) {
+                const newX = this.x + mx;
+                const newY = this.y + my;
+
+                // 新しく実装した 2.5D 立体衝突関数で軸別にチェック
+                if (!checkWallCollision(newX, this.y, this.radius)) {
+                    this.x = newX;
+                }
+                if (!checkWallCollision(this.x, newY, this.radius)) {
+                    this.y = newY;
+                }
+            }
+
+            draw() {
+                ctx.save();
+                
+                // 影の描画 (2.5D的な立体感)
+                ctx.beginPath();
+                ctx.ellipse(this.x, this.y + 12, this.radius * 0.8, this.radius * 0.4, 0, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+                ctx.fill();
+
+                // プレイヤー本体の浮遊アニメーション
+                const bobbing = Math.sin(this.animFrame) * 4;
+                ctx.translate(this.x, this.y - 10 + bobbing);
+
+                // 体 (美大のエプロンを着た学生風)
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#f43f5e'; // 美大ピンク
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2;
+                ctx.fill();
+                ctx.stroke();
+
+                // アトリエ帽/ベレー帽
+                ctx.beginPath();
+                ctx.ellipse(-2, -14, 12, 6, -0.2, 0, Math.PI * 2);
+                ctx.fillStyle = '#1e293b';
+                ctx.fill();
+                // ベレー帽のポッチ
+                ctx.beginPath();
+                ctx.rect(-3, -19, 2, 3);
+                ctx.fillStyle = '#1e293b';
+                ctx.fill();
+
+                // 顔の表情 (移動方向を向く目)
+                ctx.beginPath();
+                const eyeOffset = 4;
+                const lookX = Math.cos(this.angle) * 3;
+                const lookY = Math.sin(this.angle) * 2;
+                ctx.arc(-eyeOffset + lookX, -2 + lookY, 2, 0, Math.PI * 2);
+                ctx.arc(eyeOffset + lookX, -2 + lookY, 2, 0, Math.PI * 2);
+                ctx.fillStyle = '#fff';
+                ctx.fill();
+
+                // 手に持ったパレット
+                ctx.beginPath();
+                ctx.arc(10, 8, 6, 0, Math.PI * 2);
+                ctx.fillStyle = '#f59e0b';
+                ctx.fill();
+                ctx.fillStyle = '#3b82f6';
+                ctx.fillRect(8, 6, 2, 2);
+                ctx.fillStyle = '#10b981';
+                ctx.fillRect(11, 8, 2, 2);
+
+                ctx.restore();
             }
         }
 
-        // --- ゲーム管理ロジック ---
+        // 2. 敵キャラクター (教授 / 石膏像)
+        class Enemy {
+            constructor(x, y, type = 'prof') {
+                this.x = x;
+                this.y = y;
+                this.radius = 15;
+                this.type = type;
+                this.speed = type === 'prof' ? 1.8 : 1.2;
+                this.angle = Math.random() * Math.PI * 2;
+                this.animFrame = Math.random() * 100;
+                this.changeDirTimer = 0;
+            }
+
+            update() {
+                this.animFrame += 0.1;
+                this.changeDirTimer++;
+
+                if (this.changeDirTimer > 120 || Math.random() < 0.01) {
+                    this.angle = Math.random() * Math.PI * 2;
+                    this.changeDirTimer = 0;
+                }
+
+                // 【バグ防止】万が一、衝突判定の内部に初期生成等でスタックしてしまった場合の脱出レスキュー
+                if (checkWallCollision(this.x, this.y, this.radius)) {
+                    this.x += Math.cos(this.angle) * this.speed;
+                    this.y += Math.sin(this.angle) * this.speed;
+                    return;
+                }
+
+                const mx = Math.cos(this.angle) * this.speed;
+                const my = Math.sin(this.angle) * this.speed;
+
+                const nextX = this.x + mx;
+                const nextY = this.y + my;
+
+                // 2.5D立体衝突判定で壁に引っかかっても、スタックせずにスライドして動けるように修正
+                if (checkWallCollision(nextX, nextY, this.radius)) {
+                    // 壁にぶつかったら反対方向に大きく角度を変更
+                    this.angle = this.angle + Math.PI + (Math.random() - 0.5) * 1.5;
+                    this.changeDirTimer = 0;
+
+                    // 壁にめり込んだ状態から脱出するため、X軸とY軸それぞれ進める方へ滑らせる
+                    const stepX = this.x + Math.cos(this.angle) * this.speed;
+                    if (!checkWallCollision(stepX, this.y, this.radius)) {
+                        this.x = stepX;
+                    }
+                    const stepY = this.y + Math.sin(this.angle) * this.speed;
+                    if (!checkWallCollision(this.x, stepY, this.radius)) {
+                        this.y = stepY;
+                    }
+                } else {
+                    this.x = nextX;
+                    this.y = nextY;
+                }
+            }
+
+            draw() {
+                ctx.save();
+                
+                // 影
+                ctx.beginPath();
+                ctx.ellipse(this.x, this.y + 12, this.radius * 0.8, this.radius * 0.4, 0, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+                ctx.fill();
+
+                const bobbing = Math.sin(this.animFrame) * 3;
+                ctx.translate(this.x, this.y - 8 + bobbing);
+
+                if (this.type === 'prof') {
+                    // 教授キャラ
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = '#475569';
+                    ctx.strokeStyle = '#94a3b8';
+                    ctx.lineWidth = 2;
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#e2e8f0';
+                    ctx.fillRect(-15, -15, 30, 8);
+                    ctx.strokeStyle = '#f59e0b';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(-8, -4, 6, 4);
+                    ctx.strokeRect(2, -4, 6, 4);
+
+                    ctx.strokeStyle = '#ef4444';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(8, -12); ctx.lineTo(14, -12);
+                    ctx.moveTo(11, -15); ctx.lineTo(11, -9);
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#fff';
+                    ctx.fillRect(8, 4, 10, 12);
+                    ctx.strokeStyle = '#000';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(8, 4, 10, 12);
+
+                } else {
+                    // お邪魔石膏像
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = '#cbd5e1';
+                    ctx.strokeStyle = '#94a3b8';
+                    ctx.lineWidth = 2;
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.beginPath();
+                    ctx.arc(-8, -10, 5, 0, Math.PI*2);
+                    ctx.arc(0, -12, 6, 0, Math.PI*2);
+                    ctx.arc(8, -10, 5, 0, Math.PI*2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.beginPath();
+                    ctx.arc(-4, -2, 2, 0, Math.PI*2);
+                    ctx.arc(4, -2, 2, 0, Math.PI*2);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            }
+        }
+
+        // 3. 画材アイテム (種類別に異なる2.5Dアイコンを描画)
+        class ArtItem {
+            constructor(x, y, id, type) {
+                this.x = x;
+                this.y = y;
+                this.id = id;
+                this.type = type; // 0 ~ 7 の画材タイプ
+                this.radius = 12;
+                this.collected = false;
+                this.animFrame = Math.random() * 100;
+            }
+
+            draw() {
+                if (this.collected) return;
+
+                this.animFrame += 0.05;
+                const hover = Math.sin(this.animFrame) * 2;
+                const scale = 1 + Math.sin(this.animFrame * 1.5) * 0.08;
+
+                ctx.save();
+                ctx.translate(this.x, this.y - 4 + hover);
+                ctx.scale(scale, scale);
+
+                // アイテムの真下を分かりやすく照らす光る白い魔法陣（グローサークル）
+                ctx.beginPath();
+                ctx.arc(0, 8 - hover, 14, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+                ctx.lineWidth = 1.8;
+                ctx.fill();
+                ctx.stroke();
+
+                // 濃い影
+                ctx.beginPath();
+                ctx.ellipse(0, 8 - hover, 8, 4, 0, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+                ctx.fill();
+
+                // 画材種別による2.5D描き分け
+                switch (this.type) {
+                    case 0: // アクリル絵の具チューブ
+                        ctx.fillStyle = '#f87171';
+                        ctx.beginPath();
+                        ctx.moveTo(-6, 6);
+                        ctx.lineTo(6, 6);
+                        ctx.lineTo(4, -4);
+                        ctx.lineTo(-4, -4);
+                        ctx.closePath();
+                        ctx.fill();
+                        ctx.strokeStyle = '#fff';
+                        ctx.lineWidth = 1.5;
+                        ctx.stroke();
+                        ctx.fillStyle = '#1e293b';
+                        ctx.fillRect(-2, -8, 4, 4);
+                        ctx.fillStyle = '#cbd5e1';
+                        ctx.fillRect(-5, 6, 10, 2);
+                        break;
+
+                    case 1: // コピックマーカー (ツインマーカー)
+                        ctx.rotate(Math.PI / 4);
+                        ctx.fillStyle = '#e2e8f0';
+                        ctx.fillRect(-3, -8, 6, 16);
+                        ctx.strokeStyle = '#475569';
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(-3, -8, 6, 16);
+                        ctx.fillStyle = '#38bdf8';
+                        ctx.fillRect(-3, -11, 6, 3);
+                        ctx.fillStyle = '#e2e8f0';
+                        ctx.fillRect(-3, 8, 6, 3);
+                        break;
+
+                    case 2: // デザインカッター
+                        ctx.rotate(-Math.PI / 6);
+                        ctx.fillStyle = '#f59e0b';
+                        ctx.fillRect(-2, -6, 4, 15);
+                        ctx.strokeStyle = '#fff';
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(-2, -6, 4, 15);
+                        ctx.fillStyle = '#94a3b8';
+                        ctx.fillRect(-1.5, -9, 3, 3);
+                        ctx.fillStyle = '#cbd5e1';
+                        ctx.beginPath();
+                        ctx.moveTo(-1.5, -9);
+                        ctx.lineTo(1.5, -9);
+                        ctx.lineTo(-1.5, -14);
+                        ctx.closePath();
+                        ctx.fill();
+                        break;
+
+                    case 3: // Gペン / 丸ペン
+                        ctx.rotate(Math.PI / 3);
+                        ctx.fillStyle = '#b45309';
+                        ctx.fillRect(-2, -4, 4, 14);
+                        ctx.fillStyle = '#94a3b8';
+                        ctx.fillRect(-2, -8, 4, 4);
+                        ctx.fillStyle = '#e2e8f0';
+                        ctx.beginPath();
+                        ctx.moveTo(-3, -8);
+                        ctx.lineTo(3, -8);
+                        ctx.lineTo(1.5, -15);
+                        ctx.lineTo(-1.5, -15);
+                        ctx.closePath();
+                        ctx.fill();
+                        ctx.strokeStyle = '#1e293b';
+                        ctx.lineWidth = 0.5;
+                        ctx.stroke();
+                        break;
+
+                    case 4: // スケッチブック (クロッキー帳)
+                        ctx.fillStyle = '#f59e0b';
+                        ctx.fillRect(-8, -6, 16, 12);
+                        ctx.strokeStyle = '#1e293b';
+                        ctx.lineWidth = 1.5;
+                        ctx.strokeRect(-8, -6, 16, 12);
+                        ctx.fillStyle = '#1e293b';
+                        ctx.fillRect(-8, -6, 3, 12);
+                        ctx.fillStyle = '#cbd5e1';
+                        for (let i = -4; i <= 4; i += 3) {
+                            ctx.fillRect(-9, i, 2, 1);
+                        }
+                        break;
+
+                    case 5: // アクリルボトル絵の具
+                        ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+                        ctx.fillRect(-6, -4, 12, 10);
+                        ctx.strokeStyle = '#475569';
+                        ctx.lineWidth = 1.5;
+                        ctx.strokeRect(-6, -4, 12, 10);
+                        ctx.fillStyle = '#10b981';
+                        ctx.fillRect(-4.5, -1, 9, 6);
+                        ctx.fillStyle = '#0f172a';
+                        ctx.fillRect(-4, -7, 8, 3);
+                        break;
+
+                    case 6: // デザインコンパス
+                        ctx.rotate(Math.PI);
+                        ctx.strokeStyle = '#94a3b8';
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.moveTo(0, -8);
+                        ctx.lineTo(-4, 6);
+                        ctx.moveTo(0, -8);
+                        ctx.lineTo(4, 6);
+                        ctx.stroke();
+                        ctx.fillStyle = '#475569';
+                        ctx.beginPath();
+                        ctx.arc(0, -8, 2.5, 0, Math.PI * 2);
+                        ctx.fill();
+                        break;
+
+                    case 7: // 彫刻刀 (三角刀)
+                        ctx.rotate(-Math.PI / 4);
+                        ctx.fillStyle = '#d97706';
+                        ctx.beginPath();
+                        ctx.arc(0, 4, 3, 0, Math.PI*2);
+                        ctx.fill();
+                        ctx.fillRect(-3, -4, 6, 8);
+                        ctx.fillStyle = '#475569';
+                        ctx.fillRect(-1.5, -8, 3, 4);
+                        ctx.fillStyle = '#cbd5e1';
+                        ctx.beginPath();
+                        ctx.moveTo(-1.5, -8);
+                        ctx.lineTo(1.5, -8);
+                        ctx.lineTo(0, -12);
+                        ctx.closePath();
+                        ctx.fill();
+                        break;
+                }
+
+                ctx.restore();
+            }
+        }
+
+        // --- STREAMING_CHUNK: Initializing Game Entities safely... ---
+        // --- ゲームインスタンスと初期化 ---
+        let player;
+        let enemies = [];
+        let items = [];
 
         function initGame() {
-            // ステータス初期化
-            gameState.score = 0;
-            gameState.combo = 0;
-            gameState.maxCombo = 0;
-            gameState.timeLeft = 60;
+            game.score = 0;
+            game.hp = game.maxHp;
+            game.time = 0;
+            game.state = 'PLAYING';
             
-            // アップグレード初期化
-            gameState.upgrades.clickSize = 1;
-            gameState.upgrades.slowDown = 0;
-            gameState.upgrades.comboTime = 1;
-            
-            gameState.costs.clickSize = 100;
-            gameState.costs.slowDown = 250;
-            gameState.costs.comboTime = 400;
+            // プレイヤー初期位置（左下）
+            player = new Player(1.5 * GRID_SIZE, 9.5 * GRID_SIZE);
+
+            // 【安全座標の画材配置】
+            // アイテムの上に絶対に生け垣やイーゼルが来ないように設計
+            items = [
+                new ArtItem(1.5 * GRID_SIZE, 1.5 * GRID_SIZE, 1, 0),   // 左上通路 (絵の具)
+                new ArtItem(4.5 * GRID_SIZE, 1.5 * GRID_SIZE, 2, 1),   // 上部中央通路 (コピック)
+                new ArtItem(9.5 * GRID_SIZE, 1.5 * GRID_SIZE, 3, 2),   // 7号館左通路 (カッター)
+                new ArtItem(10.5 * GRID_SIZE, 6.5 * GRID_SIZE, 4, 3),  // 中央芝生エリア内 (丸ペン)
+                new ArtItem(14.5 * GRID_SIZE, 6.5 * GRID_SIZE, 5, 4),  // 芝生右側通路 (クロッキー帳)
+                new ArtItem(4.5 * GRID_SIZE, 9.5 * GRID_SIZE, 6, 5),   // 左下通路 (アクリル)
+                new ArtItem(9.5 * GRID_SIZE, 9.5 * GRID_SIZE, 7, 6),   // 下部中央通路 (コンパス)
+                new ArtItem(14.5 * GRID_SIZE, 9.5 * GRID_SIZE, 8, 7),  // 最右下通路 (彫刻刀)
+            ];
+
+            // 【完全調整】左下の敵の初期座標(2.5, 7.5)が生け垣の衝突天面にめり込んでいたため、絶対にスタックしない(1.5, 6.5)に変更
+            enemies = [
+                new Enemy(5.5 * GRID_SIZE, 2.5 * GRID_SIZE, 'prof'),
+                new Enemy(8.5 * GRID_SIZE, 6.5 * GRID_SIZE, 'statue'),
+                new Enemy(12.5 * GRID_SIZE, 8.5 * GRID_SIZE, 'prof'),
+                new Enemy(13.5 * GRID_SIZE, 4.5 * GRID_SIZE, 'statue'),
+                new Enemy(1.5 * GRID_SIZE, 6.5 * GRID_SIZE, 'prof'),  // 左下の敵（完全に自由なスペースへ逃がしました）
+            ];
 
             updateUI();
-            updateUpgradeUI();
 
-            activeBugs = [];
-            bugContainer.innerHTML = '';
-            effectContainer.innerHTML = '';
-        }
-
-        function startGame() {
-            if (gameState.isPlaying) return;
-            
-            initGame();
-            gameState.isPlaying = true;
-            
-            startOverlay.classList.add('hidden');
-            gameoverOverlay.classList.add('hidden');
-            
-            systemMessage.innerText = "DEBUGGING RUNNING...";
-            systemMessage.classList.remove('text-red-500');
-            systemMessage.classList.add('text-green-400');
-
-            // 最初のバグを数匹生成
-            spawnBug();
-            spawnBug();
-            spawnBug();
-
-            // 定期的なバグ発生
-            gameState.spawnIntervalId = setInterval(() => {
-                if (activeBugs.length < 15) {
-                    spawnBug();
-                }
-            }, 900);
-
-            // カウントダウンタイマー
-            gameState.timerIntervalId = setInterval(() => {
-                gameState.timeLeft--;
-                timerDisplay.innerText = gameState.timeLeft + 's';
-                
-                if (gameState.timeLeft <= 10) {
-                    timerDisplay.classList.add('text-red-500', 'animate-pulse');
-                } else {
-                    timerDisplay.classList.remove('text-red-500', 'animate-pulse');
-                }
-
-                if (gameState.timeLeft <= 0) {
-                    endGame();
+            if (game.timerInterval) clearInterval(game.timerInterval);
+            game.timerInterval = setInterval(() => {
+                if (game.state === 'PLAYING') {
+                    game.time++;
+                    document.getElementById('time-display').innerText = `${game.time}s`;
                 }
             }, 1000);
 
-            // アニメーションループ開始
-            requestAnimationFrame(updateBugsPhysics);
+            document.getElementById('overlay').classList.add('opacity-0', 'pointer-events-none');
         }
 
-        function endGame() {
-            gameState.isPlaying = false;
-            clearInterval(gameState.spawnIntervalId);
-            clearInterval(gameState.timerIntervalId);
-            clearTimeout(gameState.comboTimeoutId);
+        // --- STREAMING_CHUNK: Drawing map tile textures... ---
+        // --- マップ床の描画 ---
+        function drawTile(tx, ty, type) {
+            const x = tx * GRID_SIZE;
+            const y = ty * GRID_SIZE;
 
-            playSound('gameover');
+            switch (type) {
+                case 0: // 通常の通路: 明るいホワイトグレー舗装
+                    ctx.fillStyle = '#e2e8f0';
+                    ctx.fillRect(x, y, GRID_SIZE, GRID_SIZE);
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(x, y, GRID_SIZE, GRID_SIZE);
+                    ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+                    ctx.strokeRect(x + 2, y + 2, GRID_SIZE - 4, GRID_SIZE - 4);
+                    break;
 
-            // 残ったバグを削除
-            bugContainer.innerHTML = '';
-            activeBugs = [];
+                case 2: // 中央芝生エリア
+                    ctx.fillStyle = '#10b981';
+                    ctx.fillRect(x, y, GRID_SIZE, GRID_SIZE);
+                    ctx.strokeStyle = '#059669';
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeRect(x, y, GRID_SIZE, GRID_SIZE);
+                    ctx.fillStyle = '#047857';
+                    ctx.fillRect(x + 15, y + 15, 3, 5);
+                    ctx.fillRect(x + 32, y + 30, 3, 5);
+                    break;
 
-            // スコア集計＆保存等
-            finalScoreText.innerText = gameState.score;
-            maxComboText.innerText = gameState.maxCombo;
-            
-            gameoverOverlay.classList.remove('hidden');
-            systemMessage.innerText = "SYSTEM SECURED. COMPLETE.";
-            systemMessage.classList.remove('text-green-400');
-            systemMessage.classList.add('text-cyan-400');
-        }
+                case 3: // 画材溜まり泥トラップ
+                    ctx.fillStyle = '#7c2d12';
+                    ctx.fillRect(x, y, GRID_SIZE, GRID_SIZE);
+                    ctx.strokeStyle = '#431407';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(x, y, GRID_SIZE, GRID_SIZE);
+                    ctx.fillStyle = '#f43f5e';
+                    ctx.beginPath(); ctx.arc(x + 12, y + 18, 7, 0, Math.PI*2); ctx.fill();
+                    ctx.fillStyle = '#06b6d4';
+                    ctx.beginPath(); ctx.arc(x + 34, y + 28, 6, 0, Math.PI*2); ctx.fill();
+                    break;
 
-        // --- バグの生成と挙動 ---
+                case 4: // 7号館エリア
+                    ctx.fillStyle = '#1e1b4b'; // ゴージャスなインディゴ
+                    ctx.fillRect(x, y, GRID_SIZE, GRID_SIZE);
+                    ctx.strokeStyle = '#ec4899';
+                    ctx.lineWidth = 2.5;
+                    ctx.strokeRect(x, y, GRID_SIZE, GRID_SIZE);
+                    break;
 
-        function spawnBug() {
-            if (!gameState.isPlaying) return;
+                case 1: // 壁の下部（影受け）
+                case 5: // オブジェの下部
+                    ctx.fillStyle = '#090d16';
+                    ctx.fillRect(x, y, GRID_SIZE, GRID_SIZE);
+                    break;
 
-            // 出現確率分布：通常(70%)、ゴールド(20%)、グリッチ(10%)
-            const rand = Math.random() * 100;
-            let chosenType;
-            if (rand < 70) {
-                chosenType = BUG_TYPES[0]; // normal
-            } else if (rand < 90) {
-                chosenType = BUG_TYPES[1]; // golden
-            } else {
-                chosenType = BUG_TYPES[2]; // glitch
+                case 6: // キャンパス外周境界タイル
+                    ctx.fillStyle = '#0d2219'; // 濃い森林グリーン
+                    ctx.fillRect(x, y, GRID_SIZE, GRID_SIZE);
+                    break;
             }
-
-            // ゲームエリアの寸法取得
-            const rect = gameViewport.getBoundingClientRect();
-            const width = rect.width || 600;
-            const height = rect.height || 450;
-
-            // 初期位置（画面端から少し離れた位置）
-            const x = Math.random() * (width - chosenType.size * 2) + chosenType.size;
-            const y = Math.random() * (height - chosenType.size * 2) + chosenType.size;
-
-            // 初期移動方向（ランダムな角度）
-            const angle = Math.random() * Math.PI * 2;
-            
-            // プレイヤーの「減速アップグレード」による速度補正
-            const speedModifier = 1 - (gameState.upgrades.slowDown * 0.15);
-            const speed = chosenType.baseSpeed * speedModifier;
-
-            const vx = Math.cos(angle) * speed;
-            const vy = Math.sin(angle) * speed;
-
-            // バグ要素の作成
-            const bugEl = document.createElement('div');
-            bugEl.className = 'absolute select-none transition-transform duration-100 ease-out origin-center';
-            bugEl.style.width = `${chosenType.size}px`;
-            bugEl.style.height = `${chosenType.size}px`;
-            bugEl.style.left = `${x}px`;
-            bugEl.style.top = `${y}px`;
-            bugEl.innerHTML = chosenType.svg;
-
-            // 当たり判定を補正するためのインナー要素（アップグレードLvに応じて拡大可能）
-            const hitArea = document.createElement('div');
-            hitArea.className = 'absolute inset-0 cursor-crosshair rounded-full';
-            
-            // アップグレードで判定サイズを拡大
-            const scale = gameState.upgrades.clickSize;
-            if (scale > 1) {
-                hitArea.style.transform = `scale(${scale})`;
-                // 開発用デバッグ：判定を薄く見せたい場合は以下をアンコメント
-                // hitArea.style.backgroundColor = 'rgba(0, 255, 0, 0.1)'; 
-            }
-            bugEl.appendChild(hitArea);
-
-            bugContainer.appendChild(bugEl);
-
-            const bugObj = {
-                element: bugEl,
-                hitArea: hitArea,
-                type: chosenType.type,
-                points: chosenType.points,
-                size: chosenType.size,
-                x: x,
-                y: y,
-                vx: vx,
-                vy: vy,
-                speed: speed,
-                angle: angle,
-                changeDirChance: chosenType.changeDirChance,
-                glitchTimer: chosenType.glitchy ? Math.random() * 120 + 60 : 0, // グリッチバグのワープ間隔
-                isDying: false
-            };
-
-            // クリック/タップイベント
-            // 注意: iFrameや多様なモバイル端末環境向けに、mousedown/touchstart両対応かつ重複防止
-            const captureHandler = (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (bugObj.isDying || !gameState.isPlaying) return;
-                catchBug(bugObj);
-            };
-
-            hitArea.addEventListener('mousedown', captureHandler);
-            hitArea.addEventListener('touchstart', captureHandler, { passive: false });
-
-            activeBugs.push(bugObj);
         }
 
-        // バグの移動計算ループ
-        function updateBugsPhysics() {
-            if (!gameState.isPlaying) return;
+        // --- STREAMING_CHUNK: Processing 3D Wall textures... ---
+        // --- 2.5D立体オブジェクト描画 ---
+        function drawWall3D(tx, ty, type) {
+            const x = tx * GRID_SIZE;
+            const y = ty * GRID_SIZE;
+            const h = 44; // オブジェクトの高さ
 
-            const rect = gameViewport.getBoundingClientRect();
-            const width = rect.width;
-            const height = rect.height;
+            ctx.save();
+            ctx.globalAlpha = 1.0; 
 
-            for (let i = activeBugs.length - 1; i >= 0; i--) {
-                const bug = activeBugs[i];
-                if (bug.isDying) continue;
+            // 接地部分のドロップシャドウ (2.5D的な立体感)
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+            ctx.fillRect(x - 2, y + GRID_SIZE - 6, GRID_SIZE + 4, 8);
 
-                // 確率で方向転換
-                if (Math.random() < bug.changeDirChance) {
-                    bug.angle = Math.random() * Math.PI * 2;
-                    bug.vx = Math.cos(bug.angle) * bug.speed;
-                    bug.vy = Math.sin(bug.angle) * bug.speed;
-                }
+            if (type === 1) {
+                // 🎨 木製アトリエイーゼル（明るいパイン調）
+                ctx.fillStyle = '#92400e';
+                ctx.fillRect(x + 4, y - h + GRID_SIZE, 6, h);
+                ctx.fillRect(x + GRID_SIZE - 10, y - h + GRID_SIZE, 6, h);
+                ctx.fillStyle = '#b45309';
+                ctx.fillRect(x + 2, y + 6, GRID_SIZE - 4, 8);
 
-                // 位置更新
-                bug.x += bug.vx;
-                bug.y += bug.vy;
+                // 立体キャンバス面：お花と太陽
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(x + 4, y - h + 10, GRID_SIZE - 8, 28);
+                ctx.strokeStyle = '#f59e0b';
+                ctx.lineWidth = 2.5;
+                ctx.strokeRect(x + 4, y - h + 10, GRID_SIZE - 8, 28);
 
-                // 画面端のバウンス（跳ね返り）
-                if (bug.x < 0) {
-                    bug.x = 0;
-                    bug.vx *= -1;
-                } else if (bug.x > width - bug.size) {
-                    bug.x = width - bug.size;
-                    bug.vx *= -1;
-                }
+                ctx.fillStyle = '#f43f5e';
+                ctx.beginPath(); ctx.arc(x + 14, y - h + 18, 4, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.arc(x + 25, y - h + 30, 10, Math.PI, 0); ctx.stroke();
+                ctx.fillStyle = '#eab308';
+                ctx.fillRect(x + 30, y - h + 16, 4, 4);
 
-                if (bug.y < 0) {
-                    bug.y = 0;
-                    bug.vy *= -1;
-                } else if (bug.y > height - bug.size) {
-                    bug.y = height - bug.size;
-                    bug.vy *= -1;
-                }
+                ctx.fillStyle = '#94a3b8';
+                ctx.fillRect(x + GRID_SIZE/2 - 3, y + 8, 6, 4);
 
-                // グリッチバグ専用特殊挙動: 一定フレーム毎にランダムワープ
-                if (bug.type === 'glitch') {
-                    bug.glitchTimer--;
-                    if (bug.glitchTimer <= 0) {
-                        bug.x = Math.random() * (width - bug.size * 2) + bug.size;
-                        bug.y = Math.random() * (height - bug.size * 2) + bug.size;
-                        bug.glitchTimer = Math.random() * 120 + 60; // リセット
-                        
-                        // ワープエフェクト
-                        createGlitchEffect(bug.x + bug.size/2, bug.y + bug.size/2);
+            } else if (type === 4) {
+                // 🏢 【7号館ビルの立体描画】
+                // 3つのウイング、屋上の円盤、壁画グラフィティ
+                ctx.fillStyle = '#111030';
+                ctx.fillRect(x - 4, y - h - 10, GRID_SIZE + 8, GRID_SIZE + h + 10);
+
+                ctx.fillStyle = '#2e2575'; 
+                ctx.fillRect(x, y - h, GRID_SIZE, GRID_SIZE + h);
+
+                // 壁画グラフィティ
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#f43f5e'; // ネオンピンク
+                ctx.beginPath();
+                ctx.moveTo(x + 5, y + 10);
+                ctx.lineTo(x + GRID_SIZE - 5, y - 10);
+                ctx.stroke();
+
+                ctx.strokeStyle = '#06b6d4'; // シアン
+                ctx.beginPath();
+                ctx.moveTo(x + 10, y + 25);
+                ctx.bezierCurveTo(x + 15, y, x + GRID_SIZE - 15, y + 35, x + GRID_SIZE - 10, y + 5);
+                ctx.stroke();
+
+                ctx.fillStyle = '#fbbf24'; // ドット
+                ctx.beginPath();
+                ctx.arc(x + 12, y + 35, 3, 0, Math.PI * 2);
+                ctx.arc(x + 38, y + 15, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 窓
+                ctx.fillStyle = '#a5f3fc';
+                ctx.fillRect(x + 6, y - h + 15, 8, 30);
+                ctx.fillRect(x + GRID_SIZE - 14, y - h + 15, 8, 30);
+
+                // ウイングエッジ
+                ctx.fillStyle = '#4f46e5';
+                ctx.fillRect(x - 2, y - h, 3, GRID_SIZE + h);
+                ctx.fillRect(x + GRID_SIZE - 1, y - h, 3, GRID_SIZE + h);
+
+                // 屋上円盤
+                if (ty === 0) {
+                    ctx.fillStyle = '#4338ca';
+                    ctx.beginPath();
+                    ctx.ellipse(x + GRID_SIZE/2, y - h - 12, 35, 12, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#a5b4fc';
+                    ctx.lineWidth = 2.5;
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#fbbf24';
+                    for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 4) {
+                        const px_dot = x + GRID_SIZE/2 + Math.cos(angle) * 28;
+                        const py_dot = y - h - 12 + Math.sin(angle) * 6;
+                        ctx.beginPath();
+                        ctx.arc(px_dot, py_dot, 2.2, 0, Math.PI * 2);
+                        ctx.fill();
                     }
                 }
 
-                // DOMに反映
-                // 進行方向に向きを回転させる（アングル調整）
-                const angleDeg = Math.atan2(bug.vy, bug.vx) * (180 / Math.PI) + 90; // SVGの向きに調整
-                bug.element.style.transform = `translate3d(${bug.x}px, ${bug.y}px, 0) rotate(${angleDeg}deg)`;
+                // 看板
+                if (tx === 12 && ty === 0) {
+                    ctx.save();
+                    ctx.fillStyle = '#ec4899';
+                    ctx.shadowColor = '#f43f5e';
+                    ctx.shadowBlur = 10;
+                    ctx.font = 'bold 16px "DotGothic16"';
+                    ctx.fillText("✨7号館 GOAL✨", x - 20, y - h - 35);
+                    ctx.restore();
+                }
+
+                // 「7」のロゴ
+                if (tx === 11 && ty === 1) {
+                    ctx.save();
+                    ctx.fillStyle = '#f43f5e';
+                    ctx.font = 'bold 42px "DotGothic16"';
+                    ctx.shadowColor = '#fda4af';
+                    ctx.shadowBlur = 12;
+                    ctx.fillText('7', x + 15, y + 24);
+                    ctx.restore();
+                }
+
+                // 自動ドア
+                if (tx === GOAL_TILE.x && ty === GOAL_TILE.y) {
+                    ctx.fillStyle = game.score >= game.maxScore ? '#10b981' : '#f43f5e';
+                    ctx.fillRect(x + 4, y + 4, 42, 46);
+                    ctx.strokeStyle = '#fff';
+                    ctx.lineWidth = 2.5;
+                    ctx.strokeRect(x + 4, y + 4, 42, 46);
+
+                    ctx.strokeStyle = '#1e1b4b';
+                    ctx.lineWidth = 4;
+                    ctx.strokeRect(x + 4, y + 4, 42, 46);
+
+                    ctx.fillStyle = '#fff';
+                    ctx.font = 'bold 11px sans-serif';
+                    ctx.fillText(game.score >= game.maxScore ? "🔓OPEN!" : "🔒LOCK", x + 6, y + 20);
+                    ctx.font = '9px sans-serif';
+                    ctx.fillText("画材提出はこちら", x + 4, y + 34);
+                }
+
+            } else if (type === 5) {
+                // 🗿 デッサン用石膏彫刻像
+                ctx.fillStyle = '#475569';
+                ctx.fillRect(x + 6, y + 10, 38, 38);
+                ctx.fillStyle = '#64748b';
+                ctx.fillRect(x + 6, y + 6, 38, 5);
+                ctx.strokeStyle = '#334155';
+                ctx.lineWidth = 1.5;
+                ctx.strokeRect(x + 6, y + 6, 38, 38);
+
+                ctx.save();
+                ctx.translate(x + 25, y + 4);
+                ctx.fillStyle = '#cbd5e1';
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 14, 8, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillRect(-4, -6, 8, 8);
+
+                ctx.beginPath();
+                ctx.arc(0, -14, 10, 0, Math.PI * 2);
+                ctx.fillStyle = '#f1f5f9';
+                ctx.fill();
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+                ctx.restore();
+
+            } else if (type === 6) {
+                // 🌿 【生け垣】
+                ctx.fillStyle = '#064e3b';
+                ctx.fillRect(x, y - h + GRID_SIZE, GRID_SIZE, h);
+
+                ctx.fillStyle = '#10b981';
+                ctx.fillRect(x, y - h, GRID_SIZE, GRID_SIZE);
+
+                ctx.strokeStyle = '#34d399';
+                ctx.lineWidth = 2.5;
+                ctx.strokeRect(x, y - h, GRID_SIZE, GRID_SIZE);
+
+                ctx.fillStyle = '#047857';
+                ctx.beginPath();
+                ctx.arc(x + 12, y - h + 15, 6, 0, Math.PI*2);
+                ctx.arc(x + 38, y - h + 25, 5, 0, Math.PI*2);
+                ctx.arc(x + 25, y - h + 35, 7, 0, Math.PI*2);
+                ctx.fill();
             }
 
-            requestAnimationFrame(updateBugsPhysics);
+            ctx.restore();
         }
 
-        // --- バグの捕獲処理 ---
+        // --- STREAMING_CHUNK: Managing Render Loop logic... ---
+        // --- メインループ内の描画処理 (yソートと最前面画材完全視認設計) ---
+        function render() {
+            ctx.clearRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
 
-        function catchBug(bug) {
-            bug.isDying = true;
-
-            // SE再生
-            if (bug.type === 'golden') {
-                playSound('hit-gold');
-            } else if (bug.type === 'glitch') {
-                playSound('hit-glitch');
-            } else {
-                playSound('hit');
+            // 1. 地面（タイル）レイヤーの一斉描画
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    drawTile(c, r, mapGrid[r][c]);
+                }
             }
 
-            // コンボ処理
-            gameState.combo++;
-            if (gameState.combo > gameState.maxCombo) {
-                gameState.maxCombo = gameState.combo;
+            // 【足元誘導サイン】
+            const isFlash = Math.floor(Date.now() / 250) % 2 === 0;
+            if (isFlash) {
+                ctx.save();
+                ctx.fillStyle = 'rgba(234, 179, 8, 0.4)';
+                ctx.fillRect(12 * GRID_SIZE, 3 * GRID_SIZE, GRID_SIZE, GRID_SIZE);
+                ctx.fillStyle = '#facc15';
+                ctx.font = 'bold 12px "DotGothic16"';
+                ctx.fillText("GOAL ➔", 12 * GRID_SIZE + 4, 3 * GRID_SIZE + 28);
+                ctx.restore();
             }
 
-            // コンボボーナス計算 (例: コンボごとに得点が10%アップ、最大3倍まで)
-            const comboMultiplier = Math.min(3, 1 + (gameState.combo - 1) * 0.1);
-            const addedPoints = Math.round(bug.points * comboMultiplier);
-            
-            gameState.score += addedPoints;
-            updateUI();
+            drawSignboard();
 
-            // コンボタイマー設定 (アップグレードに応じて時間を延長)
-            clearTimeout(gameState.comboTimeoutId);
-            const comboDuration = 2000 * gameState.upgrades.comboTime; // 基本2秒
-            gameState.comboTimeoutId = setTimeout(() => {
-                gameState.combo = 0;
-                comboDisplay.innerText = 'x0';
-                comboDisplay.classList.remove('scale-110', 'text-pink-400');
-            }, comboDuration);
-
-            // コンボが5の倍数に達した時にスペシャル音
-            if (gameState.combo > 1 && gameState.combo % 5 === 0) {
-                playSound('combo');
-                createComboTextEffect(bug.x + bug.size/2, bug.y, `COMBO x${gameState.combo}!`);
+            // 2. 画材アイテムレイヤー (常に床のすぐ上に描画、被さりなし)
+            for (let item of items) {
+                item.draw();
             }
 
-            // スコアポップアップエフェクト
-            createScorePopup(bug.x + bug.size/2, bug.y, `+${addedPoints}`);
-
-            // 死滅/爆発アニメーション
-            createExplosion(bug.x + bug.size/2, bug.y + bug.size/2, bug.type);
-
-            // DOMから削除
-            bug.element.classList.add('scale-0', 'opacity-0');
-            setTimeout(() => {
-                bug.element.remove();
-                // 配列から除外
-                activeBugs = activeBugs.filter(b => b !== bug);
-            }, 100);
-
-            // 駆除された分を即時補充する確率
-            if (Math.random() < 0.5) {
-                spawnBug();
-            }
-        }
-
-        // --- ビジュアルエフェクト ---
-
-        // クリック地点にポップアップスコアを浮かび上がらせる
-        function createScorePopup(x, y, text) {
-            const popup = document.createElement('div');
-            popup.className = 'absolute text-xs font-pixel text-yellow-400 select-none pointer-events-none transition-all duration-700 ease-out z-20';
-            popup.style.left = `${x}px`;
-            popup.style.top = `${y}px`;
-            popup.innerText = text;
-            effectContainer.appendChild(popup);
-
-            // 上方にフェードアウトしながら消える
-            requestAnimationFrame(() => {
-                popup.style.transform = 'translateY(-40px)';
-                popup.style.opacity = '0';
-            });
-
-            setTimeout(() => popup.remove(), 700);
-        }
-
-        // スペシャルコンボメッセージ
-        function createComboTextEffect(x, y, text) {
-            const popup = document.createElement('div');
-            popup.className = 'absolute text-sm font-pixel text-pink-500 font-bold select-none pointer-events-none transition-all duration-1000 ease-out z-20 whitespace-nowrap';
-            popup.style.left = `${x - 40}px`;
-            popup.style.top = `${y - 20}px`;
-            popup.innerText = text;
-            effectContainer.appendChild(popup);
-
-            requestAnimationFrame(() => {
-                popup.style.transform = 'translateY(-60px) scale(1.2)';
-                popup.style.opacity = '0';
-            });
-
-            setTimeout(() => popup.remove(), 1000);
-        }
-
-        // バグが弾けたときの飛び散るエフェクト
-        function createExplosion(x, y, type) {
-            let color = '#ef4444';
-            if (type === 'golden') color = '#fbbf24';
-            if (type === 'glitch') color = '#a855f7';
-
-            const particleCount = 8;
-            for (let i = 0; i < particleCount; i++) {
-                const particle = document.createElement('div');
-                particle.className = 'absolute w-2 h-2 rounded-sm select-none pointer-events-none';
-                particle.style.backgroundColor = color;
-                particle.style.left = `${x}px`;
-                particle.style.top = `${y}px`;
-
-                // ランダムな方向ベクトル
-                const angle = (i / particleCount) * Math.PI * 2 + Math.random() * 0.5;
-                const distance = 20 + Math.random() * 30;
-                const tx = Math.cos(angle) * distance;
-                const ty = Math.sin(angle) * distance;
-
-                effectContainer.appendChild(particle);
-
-                // 飛び散るアニメーション
-                particle.animate([
-                    { transform: 'translate(0, 0) scale(1)', opacity: 1 },
-                    { transform: `translate(${tx}px, ${ty}px) scale(0)`, opacity: 0 }
-                ], {
-                    duration: 400 + Math.random() * 200,
-                    easing: 'ease-out'
-                }).onfinish = () => particle.remove();
-            }
-        }
-
-        // グリッチワープ時のデジタル矩形エフェクト
-        function createGlitchEffect(x, y) {
-            const rectCount = 3;
-            for (let i = 0; i < rectCount; i++) {
-                const rect = document.createElement('div');
-                rect.className = 'absolute border border-purple-500 select-none pointer-events-none bg-purple-500/10';
+            // 3. 【2.5D前後関係のソートレンダリング】
+            // 行(r=0〜ROWS-1)を上から下に順にループし、壁とキャラクターの描画順序を正確に制御
+            for (let r = 0; r < ROWS; r++) {
                 
-                const w = 15 + Math.random() * 30;
-                const h = 15 + Math.random() * 30;
-                rect.style.width = `${w}px`;
-                rect.style.height = `${h}px`;
-                rect.style.left = `${x - w/2}px`;
-                rect.style.top = `${y - h/2}px`;
+                // その行の立体障害物 (イーゼル・石膏像・ビル・生け垣) の描画
+                for (let c = 0; c < COLS; c++) {
+                    const tile = mapGrid[r][c];
+                    if (tile === 1 || tile === 4 || tile === 5 || tile === 6) {
+                        drawWall3D(c, r, tile);
+                    }
+                }
 
-                effectContainer.appendChild(rect);
+                // その行(r)と同じ位置にいる「エネミー」を正しい奥行き関係で描画
+                for (let enemy of enemies) {
+                    const enemyR = Math.floor(enemy.y / GRID_SIZE);
+                    if (enemyR === r) {
+                        enemy.draw();
+                    }
+                }
 
-                rect.animate([
-                    { transform: 'scale(0.8)', opacity: 0.8 },
-                    { transform: 'scale(1.4) skewX(20deg)', opacity: 0 }
-                ], {
-                    duration: 300,
-                    easing: 'linear'
-                }).onfinish = () => rect.remove();
+                // その行(r)と同じ位置にいる「プレイヤー」を正しい奥行き関係で描画
+                const playerR = Math.floor(player.y / GRID_SIZE);
+                if (playerR === r) {
+                    player.draw();
+                }
+            }
+
+            // 芝生の文字ロゴ
+            ctx.save();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+            ctx.font = 'bold 24px "DotGothic16"';
+            ctx.fillText("YOKOHAMA ART", 10 * GRID_SIZE, 4.2 * GRID_SIZE);
+            ctx.fillText("UNIVERSITY", 10.3 * GRID_SIZE, 4.9 * GRID_SIZE);
+            ctx.restore();
+        }
+
+        function drawSignboard() {
+            const sx = 8.2 * GRID_SIZE;
+            const sy = 8.5 * GRID_SIZE;
+
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(sx + 8, sy + 10, 4, 20);
+            ctx.fillRect(sx + 28, sy + 10, 4, 20);
+
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(sx, sy - 5, 40, 18);
+            ctx.strokeStyle = '#ca8a04';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(sx, sy - 5, 40, 18);
+
+            ctx.fillStyle = '#854d0e';
+            ctx.font = 'bold 9px sans-serif';
+            ctx.fillText("中央芝生", sx + 2, sy + 7);
+        }
+
+        // --- STREAMING_CHUNK: Managing Collision Checks & Goal states... ---
+        // --- 当たり判定 ---
+        function checkCollisions() {
+            // 1. 画材回収
+            for (let item of items) {
+                if (!item.collected) {
+                    const dist = Math.hypot(player.x - item.x, player.y - item.y);
+                    if (dist < player.radius + item.radius) {
+                        item.collected = true;
+                        game.score++;
+                        createSparkles(item.x, item.y, '#f59e0b');
+                        updateUI();
+
+                        if (game.score === game.maxScore) {
+                            document.getElementById('game-status-text').innerText = "🔑 7号館への提出ゲートが開放！急げ！";
+                            document.getElementById('game-status-text').classList.remove('text-emerald-400');
+                            document.getElementById('game-status-text').classList.add('text-pink-400', 'animate-bounce');
+                            
+                            // 入り口へ向けてパーティクル噴出
+                            createSparkles((GOAL_TILE.x + 0.5) * GRID_SIZE, (GOAL_TILE.y + 0.5) * GRID_SIZE, '#10b981');
+                        }
+                    }
+                }
+            }
+
+            // 2. お邪魔キャラ衝突
+            for (let enemy of enemies) {
+                const dist = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+                if (dist < player.radius + enemy.radius - 3) {
+                    const angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+                    player.moveWithCollision(Math.cos(angle) * 20, Math.sin(angle) * 20);
+
+                    game.hp--;
+                    createSparkles(player.x, player.y, '#f43f5e');
+                    updateUI();
+
+                    if (game.hp <= 0) {
+                        endGame(false);
+                    }
+                }
+            }
+
+            // 3. 【ゴール判定：座標ズレ＆入れないバグの解消】
+            // グリッド進入判定だと2.5D衝突壁に遮られて入れなくなるため、「自動ドアの座標に一定距離(45px以内)まで近づく」判定に変更しました。
+            const distToGoal = Math.hypot(player.x - (GOAL_TILE.x + 0.5) * GRID_SIZE, player.y - (GOAL_TILE.y + 0.5) * GRID_SIZE);
+
+            if (distToGoal < 45 && game.score >= game.maxScore) {
+                endGame(true);
             }
         }
 
-        // --- UIの更新ロジック ---
+        // パーティクル
+        const particles = [];
+        function createSparkles(x, y, color) {
+            for (let i = 0; i < 20; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 8,
+                    vy: (Math.random() - 0.5) * 8,
+                    life: 35,
+                    maxLife: 35,
+                    color: color,
+                    size: Math.random() * 4 + 2
+                });
+            }
+        }
+
+        function drawParticles() {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.08;
+                p.life--;
+
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.globalAlpha = p.life / p.maxLife;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
 
         function updateUI() {
-            // スコアを5桁ゼロ埋め表示
-            scoreDisplay.innerText = String(gameState.score).padStart(5, '0');
-            
-            // コンボ表示の脈動エフェクト
-            if (gameState.combo > 0) {
-                comboDisplay.innerText = `x${gameState.combo}`;
-                comboDisplay.classList.add('scale-110', 'text-pink-400');
-            } else {
-                comboDisplay.innerText = 'x0';
-                comboDisplay.classList.remove('scale-110', 'text-pink-400');
-            }
-
-            // ショップボタンの購入可能状態をリアルタイム判定
-            checkAffordability();
+            const hpStr = '❤'.repeat(game.hp) + '🖤'.repeat(game.maxHp - game.hp);
+            document.getElementById('hp-display').innerText = hpStr;
+            document.getElementById('score-display').innerText = `${game.score} / ${game.maxScore}`;
         }
 
-        function checkAffordability() {
-            // サイズ拡大ボタンの有効化判定
-            if (gameState.score >= gameState.costs.clickSize && gameState.upgrades.clickSize < 2.5) {
-                upgradeSizeBtn.disabled = false;
+        function endGame(isClear) {
+            game.state = isClear ? 'CLEAR' : 'GAMEOVER';
+            if (game.timerInterval) clearInterval(game.timerInterval);
+
+            const overlay = document.getElementById('overlay');
+            const title = document.getElementById('overlay-title');
+            const desc = document.getElementById('overlay-desc');
+            const btn = document.getElementById('start-btn');
+
+            if (isClear) {
+                title.innerText = "🏆 祝！画材提出完了！";
+                title.className = "text-3xl md:text-4xl font-bold mb-4 text-emerald-400 pixel-font";
+                desc.innerHTML = `
+                    素晴らしい！すべての貴重な画材（${game.maxScore}個）を取り戻し、<br>
+                    無事に<span class="text-pink-400 font-bold">7号館</span>の制作室へ運び込むことができました！<br><br>
+                    <span class="text-sky-300 text-lg font-bold">クリアタイム: ${game.time}秒</span><br>
+                    <span class="text-amber-300 font-bold">評価: 秀 (Grade S)</span>
+                `;
+                btn.innerText = "もう一度チャレンジ！";
             } else {
-                upgradeSizeBtn.disabled = true;
+                title.innerText = "😭 提出締め切り破綻...";
+                title.className = "text-3xl md:text-4xl font-bold mb-4 text-rose-500 pixel-font";
+                desc.innerHTML = `
+                    お邪魔キャラたちに捕まり、画材がバラバラになってしまいました...。<br>
+                    諦めずに再挑戦して課題を完成させましょう！<br><br>
+                    <span class="text-slate-400">集めた画材: ${game.score} / ${game.maxScore}</span>
+                `;
+                btn.innerText = "リベンジする！";
             }
 
-            // 減速溶液ボタンの有効化判定
-            if (gameState.score >= gameState.costs.slowDown && gameState.upgrades.slowDown < 3) {
-                upgradeSlowBtn.disabled = false;
-            } else {
-                upgradeSlowBtn.disabled = true;
-            }
-
-            // 高速メモリ（コンボ維持）ボタンの有効化判定
-            if (gameState.score >= gameState.costs.comboTime && gameState.upgrades.comboTime < 3) {
-                upgradeComboBtn.disabled = false;
-            } else {
-                upgradeComboBtn.disabled = true;
-            }
+            overlay.classList.remove('opacity-0', 'pointer-events-none');
         }
 
-        function updateUpgradeUI() {
-            // レベル表記の更新
-            sizeLvDisp.innerText = (gameState.upgrades.clickSize === 1) ? 1 : (gameState.upgrades.clickSize === 1.4 ? 2 : (gameState.upgrades.clickSize === 1.8 ? 3 : 'MAX'));
-            slowLvDisp.innerText = gameState.upgrades.slowDown;
-            comboLvDisp.innerText = gameState.upgrades.comboTime;
+        function loop(timestamp) {
+            if (game.state === 'PLAYING') {
+                player.update();
+                for (let enemy of enemies) {
+                    enemy.update();
+                }
+                checkCollisions();
+            }
 
-            // コスト表記の更新 (最大レベル時は「-」)
-            sizeCostDisp.innerText = gameState.upgrades.clickSize >= 2.2 ? 'MAX' : gameState.costs.clickSize;
-            slowCostDisp.innerText = gameState.upgrades.slowDown >= 3 ? 'MAX' : gameState.costs.slowDown;
-            comboCostDisp.innerText = gameState.upgrades.comboTime >= 3 ? 'MAX' : gameState.costs.comboTime;
+            render();
+            drawParticles();
 
-            // ボタンそのもののMAX表記制御
-            if (gameState.upgrades.clickSize >= 2.2) upgradeSizeBtn.innerHTML = '<div><span class="text-xs text-slate-500 block font-bold">網のサイズ拡大 (Lv MAX)</span></div>';
-            if (gameState.upgrades.slowDown >= 3) upgradeSlowBtn.innerHTML = '<div><span class="text-xs text-slate-500 block font-bold">デバッグ溶液 (Lv MAX)</span></div>';
-            if (gameState.upgrades.comboTime >= 3) upgradeComboBtn.innerHTML = '<div><span class="text-xs text-slate-500 block font-bold">高速メモリ (Lv MAX)</span></div>';
+            requestAnimationFrame(loop);
         }
 
-        // --- アップグレード購入処理 ---
+        // キーボード操作
+        window.addEventListener('keydown', (e) => {
+            game.keys[e.key] = true;
+            if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf(e.code) > -1) {
+                e.preventDefault();
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            game.keys[e.key] = false;
+        });
 
-        upgradeSizeBtn.addEventListener('click', () => {
-            if (gameState.score >= gameState.costs.clickSize && gameState.upgrades.clickSize < 2.2) {
-                gameState.score -= gameState.costs.clickSize;
-                
-                // 補正レベルアップ: 1 -> 1.4 -> 1.8 -> 2.2 (MAX)
-                gameState.upgrades.clickSize += 0.4;
-                gameState.costs.clickSize = Math.round(gameState.costs.clickSize * 2.2);
+        // バーチャルパッド
+        const touchButtons = {
+            'btn-up': { dx: 0, dy: -1 },
+            'btn-down': { dx: 0, dy: 1 },
+            'btn-left': { dx: -1, dy: 0 },
+            'btn-right': { dx: 1, dy: 0 }
+        };
 
-                playSound('upgrade');
-                updateUI();
-                updateUpgradeUI();
-                systemMessage.innerText = "UPGRADED: CLICK RADIUS EXPANDED!";
-                
-                // 既存のすべてのバグ当たり判定にサイズ変更を適用
-                activeBugs.forEach(bug => {
-                    bug.hitArea.style.transform = `scale(${gameState.upgrades.clickSize})`;
-                });
+        Object.keys(touchButtons).forEach(id => {
+            const btn = document.getElementById(id);
+            if (btn) {
+                const press = (e) => {
+                    e.preventDefault();
+                    game.touchActive = true;
+                    game.touchDirX = touchButtons[id].dx;
+                    game.touchDirY = touchButtons[id].dy;
+                };
+                const release = (e) => {
+                    e.preventDefault();
+                    game.touchActive = false;
+                };
+
+                btn.addEventListener('mousedown', press);
+                btn.addEventListener('mouseup', release);
+                btn.addEventListener('touchstart', press);
+                btn.addEventListener('touchend', release);
             }
         });
 
-        upgradeSlowBtn.addEventListener('click', () => {
-            if (gameState.score >= gameState.costs.slowDown && gameState.upgrades.slowDown < 3) {
-                gameState.score -= gameState.costs.slowDown;
-                
-                gameState.upgrades.slowDown += 1;
-                gameState.costs.slowDown = Math.round(gameState.costs.slowDown * 2.5);
+        // 画面スワイプ
+        canvas.addEventListener('touchstart', (e) => {
+            if (game.state !== 'PLAYING') return;
+            const touch = e.touches[0];
+            const rect = canvas.getBoundingClientRect();
+            game.touchStart.x = touch.clientX - rect.left;
+            game.touchStart.y = touch.clientY - rect.top;
+            game.touchActive = true;
+        }, { passive: true });
 
-                playSound('upgrade');
-                updateUI();
-                updateUpgradeUI();
-                systemMessage.innerText = "UPGRADED: BUGS SLOWED DOWN!";
+        canvas.addEventListener('touchmove', (e) => {
+            if (!game.touchActive || game.state !== 'PLAYING') return;
+            const touch = e.touches[0];
+            const rect = canvas.getBoundingClientRect();
+            const currentX = touch.clientX - rect.left;
+            const currentY = touch.clientY - rect.top;
 
-                // 既存のバグの速度を瞬時に低下させる
-                const speedModifier = 1 - (gameState.upgrades.slowDown * 0.15);
-                activeBugs.forEach(bug => {
-                    const baseType = BUG_TYPES.find(t => t.type === bug.type);
-                    bug.speed = baseType.baseSpeed * speedModifier;
-                    bug.vx = Math.cos(bug.angle) * bug.speed;
-                    bug.vy = Math.sin(bug.angle) * bug.speed;
-                });
+            const dx = currentX - game.touchStart.x;
+            const dy = currentY - game.touchStart.y;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist > 10) {
+                game.touchDirX = dx / dist;
+                game.touchDirY = dy / dist;
+            } else {
+                game.touchDirX = 0;
+                game.touchDirY = 0;
             }
+        }, { passive: true });
+
+        canvas.addEventListener('touchend', () => {
+            game.touchActive = false;
         });
 
-        upgradeComboBtn.addEventListener('click', () => {
-            if (gameState.score >= gameState.costs.comboTime && gameState.upgrades.comboTime < 3) {
-                gameState.score -= gameState.costs.comboTime;
-                
-                gameState.upgrades.comboTime += 1;
-                gameState.costs.comboTime = Math.round(gameState.costs.comboTime * 3);
+        function resizeCanvas() {
+            canvas.width = VIEW_WIDTH;
+            canvas.height = VIEW_HEIGHT;
+        }
 
-                playSound('upgrade');
-                updateUI();
-                updateUpgradeUI();
-                systemMessage.innerText = "UPGRADED: COMBO TIME INCREMENTED!";
-            }
-        });
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
 
-        // --- イベントリスナー登録 ---
-
-        startBtn.addEventListener('click', startGame);
-        restartBtn.addEventListener('click', startGame);
-
-        // ロード完了時に動作確認
-        window.onload = () => {
+        document.getElementById('start-btn').addEventListener('click', () => {
             initGame();
+        });
+
+        window.onload = function() {
+            player = new Player(1.5 * GRID_SIZE, 9.5 * GRID_SIZE);
+            items = [ new ArtItem(1.5 * GRID_SIZE, 1.5 * GRID_SIZE, 1, 0) ];
+            render();
+            requestAnimationFrame(loop);
         };
     </script>
 </body>
